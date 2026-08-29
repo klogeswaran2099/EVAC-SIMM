@@ -19,6 +19,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include <cmath>
 
 namespace evacsim {
 
@@ -342,7 +343,7 @@ struct NotificationParams {
 };
 
 // =============================================================================
-# UNCALIBRATED PARAMETERS (orca, contact, impatience)
+// UNCALIBRATED PARAMETERS (orca, contact, impatience)
 // =============================================================================
 
 struct ORCAParams {

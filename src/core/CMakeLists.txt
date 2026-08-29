@@ -1,12 +1,3 @@
-
----
-
-### File 20: `src/core/CMakeLists.txt`
-
-Save as `evacsim/src/core/CMakeLists.txt`:
-
-```cmake
-# Core library: RNG, params, config, logging, errors
 add_library(evacsim_core STATIC
     src/philox.cpp
     src/params.cpp
@@ -29,7 +20,6 @@ target_link_libraries(evacsim_core
         Threads::Threads
 )
 
-# Determinism-critical: ensure no FMA contraction in core math
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(evacsim_core PRIVATE
         -ffp-contract=off

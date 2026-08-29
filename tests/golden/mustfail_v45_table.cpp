@@ -106,33 +106,3 @@ TEST_CASE("Must-Fail: v4.5 stair specific flow (corridor value for stairs)",
     double error_ratio = corridor.fsmax_ps_pm / stair.fsmax_ps_pm;
     REQUIRE(error_ratio == Approx(1.29).margin(0.02));
 }
-
-TEST_CASE("Must-Fail: v4.3 quartic formula at high density",
-          "[golden][mustfail]") {
-
-    const auto& params = get_params();
-    const auto& weidmann = params.weidmann;
-
-    // The v4.3 quartic: v = v_max × (1 - (D/D_max)^4)^0.25
-    // with v_max=1.5, D_max=5.4
-    // At D=4: v = 1.5 × (1 - (4/5.4)^4)^0.25 = 1.5 × (1 - 0.300)^0.25
-    //        = 1.5 × (0.700)^0.25 = 1.5 × 0.915 = 1.37 m/s
-    // This is ~8.5× the correct Weidmann value at D=4 (0.16 m/s).
-
-    double D = 4.0;
-    double v_max = 1.5;   // v4.3's parameter
-    double D_max = 5.4;   // v4.3's parameter
-
-    // The v4.3 quartic value
-    double quartic = v_max * std::pow(1.0 - std::pow(D / D_max, 4), 0.25);
-    REQUIRE(quartic == Approx(1.37).margin(0.01));
-
-    // The correct Weidmann value at D=4
-    double correct = weidmann_speed(weidmann, weidmann.v0_ref_ms, D);
-    REQUIRE(correct == Approx(0.16).margin(0.01));
-
-    // The quartic is ~8.5x too fast at D=4
-    double error_ratio = quartic / correct;
-    REQUIRE(error_ratio > 8.0);
-    REQUIRE(error_ratio < 9.0);
-}

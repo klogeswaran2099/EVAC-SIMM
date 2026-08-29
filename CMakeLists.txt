@@ -6,38 +6,26 @@ project(evacsim
 )
 
 # =============================================================================
-# COMPILER SETTINGS — determinism-critical
+# COMPILER SETTINGS
 # =============================================================================
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Determinism flags: no FMA contraction, no fast-math
-# These MUST be set before any targets are defined
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    add_compile_options(
-        -ffp-contract=off
-        -fno-fast-math
-    )
-    # -ffp-contract=off: prevents FMA contraction that differs across
-    #   microarchitectures (determinism across CPU generations)
-    # -fno-fast-math: disables aggressive FP optimizations that violate
-    #   IEEE 754 (determinism + correctness)
+    add_compile_options(-ffp-contract=off -fno-fast-math)
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
-    add_compile_options(
-        /fp:precise
-        # /fp:precise: MSVC's determinism-safe FP mode (no /fp:fast)
-    )
+    add_compile_options(/fp:precise)
 endif()
 
 # =============================================================================
 # OPTIONS
 # =============================================================================
 option(EVACSIM_BUILD_TESTS     "Build test suite" ON)
-option(EVACSIM_BUILD_VIEWER    "Build Three.js viewer (requires Node.js)" OFF)
-option(EVACSIM_ENABLE_CUDA     "Enable CUDA backend (Phase 7)" OFF)
+option(EVACSIM_BUILD_VIEWER    "Build Three.js viewer" OFF)
+option(EVACSIM_ENABLE_CUDA     "Enable CUDA backend" OFF)
 option(EVACSIM_WERROR          "Treat warnings as errors" OFF)
-option(EVACSIM_ENABLE_LTO      "Enable link-time optimization (Release only)" OFF)
 
 if(EVACSIM_WERROR)
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -45,16 +33,20 @@ if(EVACSIM_WERROR)
     elseif(CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
         add_compile_options(/W4 /WX)
     endif()
-else()
-    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-        add_compile_options(-Wall -Wextra -Wpedantic)
-    elseif(CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
-        add_compile_options(/W4)
-    endif()
 endif()
 
 # =============================================================================
-# VERSION CONFIGURATION (written to config header)
+# THREADS (must be before subdirectories)
+# =============================================================================
+find_package(Threads REQUIRED)
+
+# Windows: Threads might not create an imported target if not needed
+if(NOT TARGET Threads::Threads)
+    add_library(Threads::Threads INTERFACE IMPORTED)
+endif()
+
+# =============================================================================
+# VERSION CONFIGURATION
 # =============================================================================
 configure_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/cmake/version.hpp.in
@@ -63,11 +55,10 @@ configure_file(
 )
 
 # =============================================================================
-# DEPENDENCIES (fetched via FetchContent — no system installs required)
+# DEPENDENCIES
 # =============================================================================
 include(FetchContent)
 
-# --- toml++ (TOML parser, header-only) ---
 FetchContent_Declare(
     tomlplusplus
     GIT_REPOSITORY https://github.com/marzer/tomlplusplus
@@ -76,7 +67,6 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(tomlplusplus)
 
-# --- spdlog (logging) ---
 FetchContent_Declare(
     spdlog
     GIT_REPOSITORY https://github.com/gabime/spdlog
@@ -85,7 +75,14 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(spdlog)
 
-# --- Catch2 v3 (testing) ---
+FetchContent_Declare(
+    nlohmann_json
+    GIT_REPOSITORY https://github.com/nlohmann/json
+    GIT_TAG        v3.11.3
+    GIT_SHALLOW    TRUE
+)
+FetchContent_MakeAvailable(nlohmann_json)
+
 if(EVACSIM_BUILD_TESTS)
     FetchContent_Declare(
         Catch2
@@ -97,27 +94,6 @@ if(EVACSIM_BUILD_TESTS)
     list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
 endif()
 
-# --- nlohmann_json (JSON parsing for building schema) ---
-FetchContent_Declare(
-    nlohmann_json
-    GIT_REPOSITORY https://github.com/nlohmann/json
-    GIT_TAG        v3.11.3
-    GIT_SHALLOW    TRUE
-)
-FetchContent_MakeAvailable(nlohmann_json)
-
-# =============================================================================
-# CUDA (Phase 7 — not active in Phase 1)
-# =============================================================================
-if(EVACSIM_ENABLE_CUDA)
-    enable_language(CUDA)
-    set(CMAKE_CUDA_STANDARD 17)
-    set(CMAKE_CUDA_STANDARD_REQUIRED ON)
-    # CUDA architecture targets: RTX 3060 Ti = SM 86, RTX 4070 = SM 89
-    set(CMAKE_CUDA_ARCHITECTURES 86;89)
-    add_subdirectory(src/gpu)
-endif()
-
 # =============================================================================
 # LIBRARY TARGETS
 # =============================================================================
@@ -127,7 +103,7 @@ add_subdirectory(src/hydraulic)
 add_subdirectory(src/sim)
 
 # =============================================================================
-# EXECUTABLE TARGETS
+# EXECUTABLE
 # =============================================================================
 add_executable(evacsim
     src/tools/cli.cpp
@@ -146,19 +122,12 @@ target_include_directories(evacsim PRIVATE
 )
 
 # =============================================================================
-# TEST SUITE
+# TESTS
 # =============================================================================
 if(EVACSIM_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()
-
-# =============================================================================
-# INSTALL
-# =============================================================================
-include(GNUInstallDirs)
-install(TARGETS evacsim RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(DIRECTORY params/ DESTINATION ${CMAKE_INSTALL_DATADIR}/evacsim/params)
 
 # =============================================================================
 # SUMMARY
@@ -173,6 +142,6 @@ message(STATUS "  Warnings as err:  ${EVACSIM_WERROR}")
 message(STATUS "  CUDA:             ${EVACSIM_ENABLE_CUDA}")
 message(STATUS "  Viewer:           ${EVACSIM_BUILD_VIEWER}")
 message(STATUS "")
-message(STATUS "  FP determinism:   -ffp-contract=off -fno-fast-math (or /fp:precise)")
-message(STATUS "  RNG:              Philox4x32-10 (from day 1)")
+message(STATUS "  FP determinism:   enforced")
+message(STATUS "  RNG:              Philox4x32-10")
 message(STATUS "")

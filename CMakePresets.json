@@ -59,6 +59,18 @@
       }
     },
     {
+  "name": "vs2026",
+  "displayName": "Visual Studio 2026 (Local)",
+  "description": "Windows build using VS 18 2026 generator",
+  "generator": "Visual Studio 18 2026",
+  "binaryDir": "${sourceDir}/build",
+  "cacheVariables": {
+    "CMAKE_BUILD_TYPE": "Release",
+    "EVACSIM_BUILD_TESTS": "ON",
+    "EVACSIM_WERROR": "OFF"
+  }
+},
+    {
       "name": "cuda",
       "displayName": "CUDA (Phase 7+)",
       "description": "GPU-enabled build for RTX 3060 Ti / RTX 4070",
@@ -99,6 +111,11 @@
       "name": "asan",
       "configurePreset": "asan"
     },
+    {
+  "name": "vs2026",
+  "configurePreset": "vs2026",
+  "configuration": "Release"
+},
     {
       "name": "msvc",
       "configurePreset": "msvc",
