@@ -1,0 +1,691 @@
+# =============================================================================
+# EVAC-SIM PARAMETER FILE: Occupant Profiles
+# =============================================================================
+#
+# PRIMARY SOURCES:
+#   SFPE 5th Ed. Ch. 64, Tables 64.14 (walking speeds by type),
+#   64.15 (horizontal travel speeds), 64.17 (stair speeds),
+#   64.24 (impaired horizontal), 64.25 (assisted horizontal),
+#   64.26 (impaired ramps), 64.27 (impaired stair descent/ascent),
+#   64.28 (assisted stair descent), 64.29 (door traversal)
+#   SFPE 5th Ed. Ch. 56, Fig. 56.1 (anthropometric data) + prose
+#   SFPE 5th Ed. Ch. 58 (group behavior: tethering, min-member speed)
+#
+# PROVENANCE: Predominantly P2 (multi-study synthesis from SFPE Ch. 64
+# tables). Individual study attributions per entry with [P] and [N].
+#
+# SPEED FORMAT: Truncated normal (mu, sigma, [lo, hi]). Sampled per-agent.
+#
+# v1.0->v1.1 CHANGES:
+#   1. "Walking aid" SPLIT into cane / crutches / rollator (Boyce's
+#      own recommendation, Ch. 64 Impaired section)
+#   2. Wheelchair SPLIT into manual / electric
+#   3. Rollator classified "refuge" class (cannot self-egress stairs)
+#   4. Blind profile ADDED (near-normal movement; wayfinding deficit)
+#   5. Child <6 changed from "N/A stairs" to tethered model
+#   6. Wheelchair manual speed widened: 0.80±0.10 -> 0.70±0.30 [0.30,1.30]
+#   7. Elderly stair descent widened: 0.45±0.10 -> 0.50±0.18 [0.18,0.85]
+#   8. Child 6-12 stair descent revised up: 0.55±0.12 -> 0.65±0.20
+#   9. Door traversal delays ADDED (Boyce Table 64.29)
+#  10. Assisted movement speeds ADDED (Tables 64.25, 64.28)
+# =============================================================================
+
+[meta]
+schema_version   = 1
+spec_version     = "1.1"
+file_purpose     = "Occupant profiles: geometry, speeds, classes, modifiers"
+source_primary   = "SFPE 5th Ed. Ch. 64 (Tables 64.14-64.29) + Ch. 56 + Ch. 58"
+extraction_date  = "2026-08-27 through 2026-08-28"
+extraction_status = "COMPLETE"
+
+# =============================================================================
+# SECTION 1: PROFILE DEFINITIONS (GEOMETRY AND CLASS)
+# =============================================================================
+# [Source]       SFPE 5th Ed. Ch. 56, Fig. 56.1 + prose, pp. 2016-2017
+# [Results]      97.5%ile male shoulder 510 mm; female 455 mm (97.5 P);
+#                sway expansion 510->760 mm; male depth 380 mm (97.5 P)
+# [Provenance]   P1 (Ch. 56, Fig. 56.1, reprinted from NFPA 101-2012)
+# RADIUS = half shoulder width (STATIC collision radius). Sway is a
+# density phenomenon, not a collision radius.
+# EGRESS CLASSES: standard | impaired | refuge | tethered
+# =============================================================================
+
+[[profile]]
+id             = "adult_male"
+label          = "Adult Male"
+radius_m       = [0.225, 0.25]
+footprint      = "circle"
+mass_kg        = 80
+stairs_allowed = true
+egress_class   = "standard"
+# 97.5%ile male shoulder 510 mm -> radius 255 mm [P1, Ch.56]
+
+[[profile]]
+id             = "adult_female"
+label          = "Adult Female"
+radius_m       = [0.20, 0.225]
+footprint      = "circle"
+mass_kg        = 65
+stairs_allowed = true
+egress_class   = "standard"
+
+[[profile]]
+id             = "elderly"
+label          = "Elderly (65+)"
+radius_m       = [0.20, 0.225]
+footprint      = "circle"
+mass_kg        = 70
+stairs_allowed = true
+egress_class   = "standard"
+
+[[profile]]
+id             = "child_6_12"
+label          = "Child 6-12"
+radius_m       = [0.15, 0.175]
+footprint      = "circle"
+mass_kg        = 35
+stairs_allowed = true
+egress_class   = "standard"
+
+[[profile]]
+id             = "child_under_6"
+label          = "Child <6"
+radius_m       = [0.125, 0.15]
+footprint      = "circle"
+mass_kg        = 20
+stairs_allowed = false
+egress_class   = "tethered"
+tether_max_m   = 0.5
+guardian_speed_factor = 0.9
+# [Source]       Ch.58: Proulx — families evacuate in close groups; group
+#                speed = slowest member; Lárusdóttir daycare [P2]
+
+[[profile]]
+id             = "cane"
+label          = "Cane / Walking Stick"
+radius_m       = [0.20, 0.225]
+footprint      = "circle"
+mass_kg        = 75
+stairs_allowed = true
+egress_class   = "impaired"
+pre_movement_multiplier = 1.0
+# [P3: no prep-time data found — flagged, not invented]
+
+[[profile]]
+id             = "crutches"
+label          = "Crutch User"
+radius_m       = [0.20, 0.225]
+footprint      = "circle"
+mass_kg        = 75
+stairs_allowed = true
+egress_class   = "impaired"
+pre_movement_multiplier = 1.0
+# [P3: no prep-time data found — flagged]
+
+[[profile]]
+id             = "rollator"
+label          = "Rollator / Frame"
+radius_m       = [0.25, 0.30]
+footprint      = "circle"
+mass_kg        = 75
+stairs_allowed = false
+egress_class   = "refuge"
+pre_movement_multiplier = 1.0
+# [P3: no prep-time data found — flagged]
+# 0.16 m/s stair descent (Boyce n=1, rollator NOT USED during descent)
+# -> refuge class. Conservative and defensible.
+
+[[profile]]
+id             = "blind"
+label          = "Blind / Visually Impaired"
+radius_m       = [0.20, 0.225]
+footprint      = "circle"
+mass_kg        = 75
+stairs_allowed = true
+egress_class   = "impaired"
+pre_movement_multiplier = 2.47
+# [Source]       Pearson & Joost [103] via Ch.64: 2.47x able-bodied prep.
+#                n=11. Chapter flags "indicative only". [P2]
+
+[[profile]]
+id             = "wheelchair_manual"
+label          = "Wheelchair (Manual)"
+radius_m       = 0.325
+footprint      = "rect"
+footprint_m    = [0.65, 1.2]
+mass_kg        = 90
+stairs_allowed = false
+egress_class   = "refuge"
+pre_movement_multiplier = 2.4
+# [Source]       Shields night 2.4x [P2, n=4]; P&J 2.36x [n=9]. Conservative.
+
+[[profile]]
+id             = "wheelchair_electric"
+label          = "Wheelchair (Electric)"
+radius_m       = 0.325
+footprint      = "rect"
+footprint_m    = [0.65, 1.2]
+mass_kg        = 110
+stairs_allowed = false
+egress_class   = "refuge"
+pre_movement_multiplier = 2.4
+# Same prep basis as manual; no separate data. NEW in v1.1.
+# mass_kg=110 includes chair+battery [P3 — flagged].
+
+# =============================================================================
+# SECTION 2A: LEVEL (UNIMPENDED) SPEEDS
+# =============================================================================
+# [Source]       Ch.64 Tables 64.14/64.15; multi-study synthesis
+# [Phase]        collected: circulation [C] -> applied: egress v0
+# [Provenance]   P2
+# =============================================================================
+
+[[speed]]
+profile_id  = "adult_male"
+component   = "level"
+mu_ms       = 1.35
+sigma_ms    = 0.15
+trunc_ms    = [0.90, 1.80]
+# Shi male 1.30; Berrou stations 1.23-1.55; Yeo&He 1.04-1.30;
+# Seyfried single-file 1.24±0.15; Tanaboriboon 1.22±0.13
+
+[[speed]]
+profile_id  = "adult_female"
+component   = "level"
+mu_ms       = 1.25
+sigma_ms    = 0.15
+trunc_ms    = [0.80, 1.70]
+# Shi female 1.24
+
+[[speed]]
+profile_id  = "elderly"
+component   = "level"
+mu_ms       = 1.00
+sigma_ms    = 0.20
+trunc_ms    = [0.55, 1.35]
+# Shi elderly 1.04-1.05; Tanaboriboon 0.82±0.13 (Bangkok);
+# Boyce locomotion-no-aid 0.95±0.32 (n=52); spans frail-to-healthy
+
+[[speed]]
+profile_id  = "child_6_12"
+component   = "level"
+mu_ms       = 0.95
+sigma_ms    = 0.15
+trunc_ms    = [0.60, 1.30]
+# Shi children 1.08; conservatively placed ~12% below
+
+[[speed]]
+profile_id  = "child_under_6"
+component   = "level"
+mu_ms       = 0.70
+sigma_ms    = 0.15
+trunc_ms    = [0.40, 1.00]
+# Lárusdóttir: 1.5-2yr walk 0.6±0.17; 3-6yr walk 0.84±0.25
+
+[[speed]]
+profile_id  = "cane"
+component   = "level"
+mu_ms       = 0.81
+sigma_ms    = 0.35
+trunc_ms    = [0.26, 1.60]
+# Boyce walking stick 0.81±0.38 [0.26-1.60] (n=33)
+
+[[speed]]
+profile_id  = "crutches"
+component   = "level"
+mu_ms       = 0.90
+sigma_ms    = 0.30
+trunc_ms    = [0.37, 1.35]
+# Boyce crutches 0.94±0.30 (n=6); Jiang single 0.87 (n=20) / double 0.78 (n=40)
+
+[[speed]]
+profile_id  = "rollator"
+component   = "level"
+mu_ms       = 0.57
+sigma_ms    = 0.29
+trunc_ms    = [0.10, 1.02]
+# Boyce frame/rollator 0.57±0.29 [0.10-1.02] (n=10)
+
+[[speed]]
+profile_id  = "blind"
+component   = "level"
+mu_ms       = 0.98
+sigma_ms    = 0.20
+trunc_ms    = [0.35, 1.72]
+# Sørensen & Dederichs: 0.98 [0.35-1.72] (n=46). Near-normal movement.
+# Wayfinding deficit is in pre-movement and route choice, not locomotion.
+
+[[speed]]
+profile_id  = "wheelchair_manual"
+component   = "level"
+mu_ms       = 0.70
+sigma_ms    = 0.30
+trunc_ms    = [0.30, 1.30]
+# Boyce manual WC 0.69±0.35 [0.13-1.35] (n=12); Shields 0.72 (n=4);
+# Brand 0.3-2.4 (graph, n=12). v1.1: was 0.80±0.10 — too narrow,
+# slightly optimistic. Widened to reflect the Boyce range.
+
+[[speed]]
+profile_id  = "wheelchair_electric"
+component   = "level"
+mu_ms       = 1.00
+sigma_ms    = 0.40
+trunc_ms    = [0.60, 1.60]
+# Boyce electric WC 0.89 (n=2!); Brand 1.2-2.5 (graph, n=15). NEW v1.1.
+
+# =============================================================================
+# SECTION 2B: STAIR DESCENT SPEEDS
+# =============================================================================
+# [Source]       Ch.64 Table 64.17 (able-bodied) + Table 64.27 (impaired)
+# [Provenance]   P2
+#
+# ANCHOR: NIST full-building means 0.44-0.56 m/s (Peacock, 4 buildings,
+# 6-62 stories) — these are IN-CROWD speeds that should EMERGE from
+# unimpeded distributions × density coupling. This is the V3 validation.
+#
+# The "classic" 0.5-0.6 m/s stair value is the speed at MAX-FLOW density
+# (D=1.88): S = 1.08 × (1 - 0.266×1.88) = 0.54 m/s. Unimpeded speeds
+# are 0.85-1.05 m/s by geometry (Table 59.4). Our Steering Mode uses
+# unimpeded distributions + Weidmann coupling.
+# =============================================================================
+
+[[speed]]
+profile_id  = "adult_male"
+component   = "stair_down"
+mu_ms       = 0.75
+sigma_ms    = 0.12
+trunc_ms    = [0.45, 1.05]
+# Fujiyama&Tyler young adults 0.56-1.49 by slope/pace; Kretz 0.65±0.21
+
+[[speed]]
+profile_id  = "adult_female"
+component   = "stair_down"
+mu_ms       = 0.70
+sigma_ms    = 0.12
+trunc_ms    = [0.40, 1.00]
+
+[[speed]]
+profile_id  = "elderly"
+component   = "stair_down"
+mu_ms       = 0.50
+sigma_ms    = 0.18
+trunc_ms    = [0.18, 0.85]
+# Kuligowski real evac 0.41±0.17 [0.11-0.91] (n=83, assisted living, [AE]);
+# Fujiyama&Tyler healthy 60-81 normal-pace 0.60-0.91 (n=18, [ET]);
+# Proulx mid-rise 0.57-0.88.
+# v1.1 CHANGE: was 0.45±0.10. WIDENED — distribution honesty over
+# point-estimate optimism. Spans frail-to-healthy.
+
+[[speed]]
+profile_id  = "child_6_12"
+component   = "stair_down"
+mu_ms       = 0.65
+sigma_ms    = 0.20
+trunc_ms    = [0.30, 1.10]
+# Capote 8-12yr 0.87-1.06; 12-16yr 0.48-1.06; Kholshevnikov 0.33-1.16;
+# Lárusdóttir elementary 0.69-0.81 (ages 9-15)
+# v1.1 CHANGE: was 0.55±0.12 — over-conservative. REVISED UP.
+
+# --- Impaired stair descent (Table 64.27) ---
+
+[[speed]]
+profile_id  = "cane"
+component   = "stair_down"
+mu_ms       = 0.32
+sigma_ms    = 0.12
+trunc_ms    = [0.11, 0.49]
+# Boyce walking stick 0.32±0.12 [0.11-0.49] (n=9)
+
+[[speed]]
+profile_id  = "crutches"
+component   = "stair_down"
+mu_ms       = 0.30
+sigma_ms    = 0.15
+trunc_ms    = [0.12, 0.68]
+# Boyce crutches 0.22 (n=1!); Jiang single 0.43±0.14 [0.21-0.69] (n=20);
+# Jiang double 0.33±0.13 [0.12-0.68] (n=40). Jiang is the primary basis.
+
+[[speed]]
+profile_id  = "blind"
+component   = "stair_down"
+mu_ms       = 0.73
+sigma_ms    = 0.10
+trunc_ms    = [0.54, 0.92]
+# Sørensen & Dederichs 0.73±0.09 [0.54-0.92] (n=46)
+
+# =============================================================================
+# SECTION 2C: STAIR ASCENT SPEEDS
+# =============================================================================
+# [Source]       Ch.64 Table 64.17 + 64.27
+# [Provenance]   P2
+# =============================================================================
+
+[[speed]]
+profile_id  = "adult_male"
+component   = "stair_up"
+mu_ms       = 0.60
+sigma_ms    = 0.10
+trunc_ms    = [0.35, 0.85]
+# Fujiyama&Tyler ascent 0.56-0.77; Kretz 0.44-0.52; Tanaboriboon 0.47-0.56
+
+[[speed]]
+profile_id  = "adult_female"
+component   = "stair_up"
+mu_ms       = 0.55
+sigma_ms    = 0.10
+trunc_ms    = [0.30, 0.80]
+
+[[speed]]
+profile_id  = "elderly"
+component   = "stair_up"
+mu_ms       = 0.35
+sigma_ms    = 0.10
+trunc_ms    = [0.13, 0.62]
+# Boyce locomotion disability ascent 0.38±0.14 [0.13-0.62] (n=30);
+# Fujiyama&Tyler 60-81yr by slope 0.56-0.83
+
+[[speed]]
+profile_id  = "child_6_12"
+component   = "stair_up"
+mu_ms       = 0.50
+sigma_ms    = 0.12
+trunc_ms    = [0.25, 0.80]
+# No child-specific ascent data; estimated from general distribution [P3 comp.]
+
+[[speed]]
+profile_id  = "cane"
+component   = "stair_up"
+mu_ms       = 0.35
+sigma_ms    = 0.11
+trunc_ms    = [0.18, 0.49]
+# Boyce walking stick ascent 0.35±0.11 [0.18-0.49] (n=9)
+
+[[speed]]
+profile_id  = "blind"
+component   = "stair_up"
+mu_ms       = 0.60
+sigma_ms    = 0.10
+trunc_ms    = [0.40, 0.85]
+# Estimated from Sørensen general movement data [P3 component — flagged]
+
+# =============================================================================
+# SECTION 2D: RAMP SPEEDS (Table 64.26; slopes 1:12 and 3-4 deg)
+# =============================================================================
+# [Source]       Ch.64 Table 64.26
+# [Provenance]   P2
+# =============================================================================
+
+[[speed]]
+profile_id  = "elderly"
+component   = "ramp"
+mu_ms       = 0.51
+sigma_ms    = 0.20
+trunc_ms    = [0.18, 1.04]
+# Boyce locomotion disability ramp (combined up/down) 0.58-0.59±0.25
+# [0.10-1.22] (n=48); no-aid 0.68±0.24 [0.21-1.08] (n=19)
+
+[[speed]]
+profile_id  = "cane"
+component   = "ramp"
+mu_ms       = 0.52
+sigma_ms    = 0.20
+trunc_ms    = [0.21, 1.05]
+# Boyce walking stick ramp up 0.52±0.24 [0.21-1.05] (n=20);
+# down 0.51±0.20 [0.18-1.04]
+
+[[speed]]
+profile_id  = "crutches"
+component   = "ramp"
+mu_ms       = 0.46
+sigma_ms    = 0.10
+trunc_ms    = [0.35, 0.53]
+# Boyce crutches ramp up 0.46 [0.35-0.53] (n=4); down 0.47 [0.42-0.53]
+
+[[speed]]
+profile_id  = "rollator"
+component   = "ramp"
+mu_ms       = 0.35
+sigma_ms    = 0.15
+trunc_ms    = [0.10, 0.52]
+# Boyce rollator ramp up 0.35 [0.30-0.42] (n=5); down 0.36 [0.10-0.52]
+
+# --- Wheelchair ramp speeds ---
+
+[[speed]]
+profile_id  = "wheelchair_manual"
+component   = "ramp_self"
+mu_ms       = 0.60
+sigma_ms    = 0.30
+trunc_ms    = [0.00, 1.90]
+# Brand manual WC ramp up 0.0-1.9 (graph, n=12); down 0.4-2.1.
+# Truncation includes 0.0 — some users cannot self-propel up ramps.
+
+[[speed]]
+profile_id  = "wheelchair_manual"
+component   = "ramp_assisted"
+mu_ms       = 0.89
+sigma_ms    = 0.20
+trunc_ms    = [0.53, 1.05]
+# Boyce assisted manual WC ramp 0.89±0.20 [0.53-1.05] (n=7)
+
+[[speed]]
+profile_id  = "wheelchair_electric"
+component   = "ramp"
+mu_ms       = 1.25
+sigma_ms    = 0.40
+trunc_ms    = [0.40, 2.40]
+# Brand electric WC ramp up 1.0-2.1, down 0.4-2.4 (graph, n=15)
+
+# =============================================================================
+# SECTION 3: DOOR TRAVERSAL DELAYS (Table 64.29)
+# =============================================================================
+# [Source]       SFPE 5th Ed. Ch. 64, Table 64.29, pp. 2536-2537
+# [L]            UK
+# [N]            [ET]
+# [SC]           Door with lever handle + closer; closing forces 21-70 N; 1 leaf
+# [Collection]   Computer recording of door swing
+# [Provenance]   P2
+#
+# These are times to NEGOTIATE the door (approach, open, pass through).
+# Added to movement at door-crossing events in Steering Mode.
+# Able-bodied ~0.5-1.5 s; impaired 3-9 s — a 3-9x penalty.
+# Boyce recorded FAILURES at higher closing forces for some impaired users.
+# Failure modeling is post-1.0.
+# =============================================================================
+
+[[door_traversal]]
+profile_id  = "standard"
+mean_s      = 1.0
+range_s     = [0.5, 1.5]
+# [P3 — no able-bodied data in 64.29; estimated from flow rates ~0.8 s/p]
+
+[[door_traversal]]
+profile_id  = "cane"
+mean_s      = 4.0
+range_s     = [1.4, 9.7]
+# Boyce walking stick, pull: 3.2-4.9 s [1.4-9.7] (n=28)
+
+[[door_traversal]]
+profile_id  = "crutches"
+mean_s      = 3.5
+range_s     = [2.2, 6.3]
+# Boyce crutches, pull: 2.8-4.6 [2.2-6.3] (n=5)
+
+[[door_traversal]]
+profile_id  = "rollator"
+mean_s      = 6.5
+range_s     = [1.7, 17.0]
+# Boyce rollator, pull: 3.2-8.9 [1.9-17.0] (n=8). Worst at high closing force.
+
+[[door_traversal]]
+profile_id  = "wheelchair"
+mean_s      = 5.0
+range_s     = [2.0, 8.0]
+# [P3 — no direct 64.29 row; estimated from maneuvering requirements]
+
+# =============================================================================
+# SECTION 4: ASSISTED MOVEMENT SPEEDS (Tables 64.25, 64.28)
+# =============================================================================
+# [Source]       SFPE 5th Ed. Ch. 64, Tables 64.25 (horizontal) and
+#                64.28 (stair descent)
+# [L]            UK, Belgium, USA
+# [N]            [ET] (Hunt, Lavender) / [AE] (Kuligowski — real evac)
+# [Provenance]   P2
+# =============================================================================
+
+# --- Assisted horizontal (Table 64.25) ---
+
+[[assisted_speed]]
+device         = "evacuation_chair"
+component      = "level"
+mu_ms          = 1.46
+# Hunt et al. [214]: 50 m hospital corridor, 1 trained handler + 1 for doors
+# (n=8). NOTE: faster than unassisted cane users — trained handlers with
+# proper equipment outperform self-propelled impaired movement.
+
+[[assisted_speed]]
+device         = "carry_chair"
+component      = "level"
+mu_ms          = 1.50
+# Hunt et al. [214] (n=8)
+
+[[assisted_speed]]
+device         = "stretcher"
+component      = "level"
+mu_ms          = 1.04
+# Hunt et al. [214]: 4 trained handlers (n=8)
+
+[[assisted_speed]]
+device         = "drag_mattress"
+component      = "level"
+mu_ms          = 0.89
+# Hunt et al. [214]: 2 trained handlers (n=8)
+
+[[assisted_speed]]
+device         = "assisted_wheelchair"
+component      = "level"
+mu_ms          = 1.30
+# Boyce [203]: assisted manual wheelchair, 50 m: 1.30±0.34 [0.84-1.98]
+# (n=16). NOTE: 1.30 assisted vs 0.69 unassisted — assistance nearly
+# doubles wheelchair speed.
+
+# --- Assisted stair descent (Table 64.28) ---
+
+[[assisted_speed]]
+device         = "evacuation_chair"
+component      = "stair_down"
+mu_ms          = 0.83
+# Hunt et al. [214]: 11 floors, 1 trained handler (n=8);
+# Sano [218]: trained, 10-20 storey: 0.5-1.0 m/s (n=9)
+
+[[assisted_speed]]
+device         = "evacuation_chair_untrained"
+component      = "stair_down"
+mu_ms          = 0.50
+# Sano [218]: untrained, 10-20 storey: 0.42-0.58 (n=5/4).
+# Training roughly doubles evacuation chair speed (0.5 -> 0.83).
+
+[[assisted_speed]]
+device         = "evacuation_chair_real"
+component      = "stair_down"
+mu_ms          = 0.21
+# Kuligowski [21]: REAL evacuation (assisted living, 13 floors):
+# 0.21±0.03 [0.15-0.27] (n=15) [AE]. Real evac is 4x slower than trained
+# trials. This is the CONSERVATIVE ANCHOR.
+
+[[assisted_speed]]
+device         = "extended_handle_chair"
+component      = "stair_down"
+mu_ms          = 0.75
+# Lavender [217]: 0.73-0.76 m/s (n=12, professional firefighters)
+
+[[assisted_speed]]
+device         = "friction_track"
+component      = "stair_down"
+mu_ms          = 0.83
+# Lavender [217]: 0.73-0.92 m/s (n=12 each, professional firefighters)
+
+[[assisted_speed]]
+device         = "basic_stair_chair"
+component      = "stair_down"
+mu_ms          = 0.34
+# Lavender [217]: basic/fabric stair chair (n=12, firefighters)
+
+[[assisted_speed]]
+device         = "manual_wheelchair_carry"
+component      = "stair_down"
+mu_ms          = 0.37
+# Shields [219]: 0.32 (n=1); Sime & Gartshore [50]: 0.41 (n=1).
+# n=2 total (case studies).
+
+[[assisted_speed]]
+device         = "carry_chair"
+component      = "stair_down"
+mu_ms          = 0.58
+# Hunt et al. [214]: 3-4 trained handlers (n=8)
+
+[[assisted_speed]]
+device         = "stretcher"
+component      = "stair_down"
+mu_ms          = 0.53
+# Hunt et al. [214]: 4 trained handlers (n=8)
+
+[[assisted_speed]]
+device         = "assisted_by_occupant"
+component      = "stair_down"
+mu_ms          = 0.25
+# Kuligowski [21]: 0.25±0.13 [0.16-0.42] (n=4) [AE] — real evacuation
+
+[[assisted_speed]]
+device         = "assisted_by_firefighter"
+component      = "stair_down"
+mu_ms          = 0.18
+# Kuligowski [21]: 0.18±0.04 [0.13-0.21] (n=3, training exercise [ET])
+
+[assisted_default]
+device         = "evacuation_chair"
+trained        = true
+speed_ms       = 0.8
+handlers       = 1
+# Conservative sensitivity case: 0.2 m/s (Kuligowski real-evac anchor)
+
+# =============================================================================
+# SECTION 5: PACKING LIMIT REFERENCE (validation constraint, not parameter)
+# =============================================================================
+# Rigid packing for circles in hexagonal close packing:
+#   D_max_packing = 1 / (2 * sqrt(3) * r^2)
+#
+# This is a VALIDATION CONSTRAINT. The loader computes it per profile and
+# stamps it on the report for the packing-limit consistency check.
+#
+# The v4.x flat "D_max = 4.9" is REJECTED — the limit is radius-dependent.
+#
+# Reference values:
+#   r = 0.25 m  ->  4.62 p/m2
+#   r = 0.24 m  ->  5.01 p/m2
+#   r = 0.225 m ->  5.69 p/m2
+#   r = 0.325 m ->  2.72 p/m2 (wheelchair)
+# =============================================================================
+
+[packing]
+formula = "1 / (2 * sqrt(3) * r^2)"
+
+[[packing.reference_value]]
+radius_m   = 0.25
+density_pm2 = 4.62
+
+[[packing.reference_value]]
+radius_m   = 0.24
+density_pm2 = 5.01
+
+[[packing.reference_value]]
+radius_m   = 0.225
+density_pm2 = 5.69
+
+[[packing.reference_value]]
+radius_m   = 0.325
+density_pm2 = 2.72
+
+# =============================================================================
+# END OF profiles.toml
+# =============================================================================

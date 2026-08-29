@@ -1,0 +1,135 @@
+# =============================================================================
+# EVAC-SIM PARAMETER FILE: Contact Force Model
+# =============================================================================
+#
+# PRIMARY SOURCE:
+#   Helbing, D., Farkas, I., Vicsek, T. (2000). "Simulating dynamical
+#   features of escape panic." Nature 407: 487-490. Free on arXiv.
+#
+# PROVENANCE: P3 -> calibrate Phase 4 against V2 (bottleneck) and V4
+# (faster-is-slower)
+#
+# v1.0->v1.1 CORRECTION (critical):
+#   The v1.0 draft specified a normal damping force F = c_d * delta_dot
+#   with c_d = 2.4e5 N*s/m. This is PHYSICALLY UNSTABLE at dt = 1/60 s:
+#   explicit integration of a damper requires dt < 2m/c = 2*80/2.4e5
+#   = 0.7 ms — wildly violated at 16.7 ms.
+#
+#   In Helbing's actual formulation, that coefficient is the TANGENTIAL
+#   FRICTION SLOPE (kappa), not a normal damper. The model has NO normal
+#   damper — the DRIVE FORCE RELAXATION is the stabilizer.
+#
+#   CORRECTED FORM:
+#     F_n     = min(k_s * delta, F_cap) * n_hat         (spring, capped)
+#     F_t     = -sign(v_t) * min(mu*|F_n|, kappa*delta*|v_t|) * t_hat
+#                                                         (Coulomb friction)
+#     F_drive = (m / tau_react) * (v_des - v)             (relaxation)
+#
+#   STABILITY: at typical overlap delta = 0.02-0.05 m, the effective
+#   tangential damping kappa*delta = 5e3 to 1.2e4 kg/s. The stability
+#   bound dt < 2m/(kappa*delta) = 2*80/5000 = 32 ms. With 2 substeps
+#   at dt=1/60, effective dt = 8.33 ms per substep — a 3.8x margin.
+#
+# THEORY ANCHOR (Pretorius seven-zone diagram, Ch. 64 Fig. 64.4):
+#   Zone [4] "Part of a flow, movement affected, direct contact" is
+#   where the contact model activates — the boundary between ORCA-
+#   dominated and contact-dominated regimes.
+# =============================================================================
+
+[meta]
+schema_version      = 1
+spec_version        = "1.1"
+file_purpose        = "Contact force model (high density, D > 2 p/m2)"
+source_primary      = "Helbing, Farkas & Vicsek (2000), Nature 407"
+calibration_status  = "uncalibrated"
+
+
+[forces]
+# Body spring stiffness (normal direction)
+k_spring_Npm         = 1.2e5
+# Helbing 2000 magnitude. Calibrate against V2 (bottleneck flow).
+# This is the body stiffness — how much force resists overlap.
+# At full F_cap (1.5x body weight = 1177 N for 80 kg), the overlap
+# is delta = F_cap / k_s = 1177 / 1.2e5 = 0.0098 m (~1 cm).
+# So at maximum modeled force, agents overlap by ~1 cm — physically
+# reasonable for compressed bodies.
+
+# Coulomb friction coefficient
+mu_friction          = 0.25
+# Calibrate against V4 (faster-is-slower): high friction at high density
+# produces the non-monotonic flow relationship. If mu is too low, agents
+# slide past each other at unrealistically high densities; if too high,
+# arching becomes too stable and flow stops prematurely.
+
+# Tangential friction slope
+kappa_tangential     = 4.2e5
+# Helbing 2000 magnitude. This IS what v1.0 mistakenly used as a normal
+# damper coefficient. In the correct formulation it applies to the
+# TANGENTIAL direction only: F_t = kappa * delta * v_t (capped by mu*F_n).
+
+# Force cap (as multiple of body weight)
+f_cap_factor         = 1.5
+# F_cap = 1.5 * m * g. Prevents tunneling at dt = 1/60 with 2 substeps.
+# At 80 kg: F_cap = 1177 N. This also bounds the modeled crowd pressure
+# metric — see the caveat below.
+#
+# WHY CAP: Without a cap, a deeply-overlapped agent pair (e.g., delta
+# = 0.1 m from a numerical artifact) would produce F = 1.2e5 * 0.1 =
+# 12000 N — enough to launch agents across the room in one timestep.
+# The cap bounds the maximum acceleration to F_cap/m = 1.5g, which
+# is survivable for the integrator.
+
+
+[integration]
+substeps             = 2
+# Semi-implicit Euler with 2 substeps at dt = 1/60 s.
+# Effective dt per substep: 1/120 s = 8.33 ms.
+# Stability margin: 32 ms bound / 8.33 ms actual = 3.8x.
+
+# Stability condition (debug-build assertion):
+stability_check      = "kappa * delta * dt_sub^2 / mass < 4"
+# At delta = 0.02-0.05 m:
+#   kappa * delta = 4.2e5 * 0.02 = 8400 kg/s (at delta=0.02)
+#   kappa * delta = 4.2e5 * 0.05 = 21000 kg/s (at delta=0.05)
+#   dt bound = 2*80/8400 = 19 ms (at delta=0.02)
+#   dt bound = 2*80/21000 = 7.6 ms (at delta=0.05)
+#   At delta=0.05, the 8.33 ms substep EXCEEDS the 7.6 ms bound!
+#   Resolution: the force cap limits the effective tangential force to
+#   mu * F_n <= mu * F_cap = 0.25 * 1177 = 294 N. The effective damping
+#   ratio at the cap is 294/0.05 = 5880 kg/s -> dt bound = 27 ms.
+#   The Coulomb cap rescues stability at large overlaps. This is why
+#   BOTH the force cap AND the substeps are required.
+
+
+[crowd_pressure_metric]
+report               = true
+# Per-agent contact force magnitude is computed and reported as a
+# time series and heatmap. This is the METRIC that the Ch. 59 crush
+# warning (>4 p/m2) anchors to.
+
+caveat               = "Modeled pressure, not measured. Real crowd pressures depend on body deformation, posture, and wall geometry not represented in the rigid-circle model. Use as a comparative indicator between design variants, not as an absolute safety criterion."
+# This caveat is MANDATORY in every report that includes the pressure
+# metric. The modeled force is an engineering representation of a
+# physical phenomenon (compression) whose absolute value depends on
+# model parameters that are calibrated for FLOW behavior, not for
+# force fidelity.
+
+
+[activation]
+# Contact forces activate when circles overlap
+activation_condition = "overlap_detected"
+# ORCA handles avoidance; contact activates when avoidance fails
+# (overlap occurs). This is the ORCA-to-contact handoff.
+
+density_threshold_pm2 = 2.0
+# Below ~2 p/m2, contact is rare (ORCA handles it).
+# Above ~2 p/m2, contact becomes the dominant interaction mechanism.
+# The threshold is ADVISORY (contact activates on overlap, not on
+# density); this value is for performance optimization (skipping
+# contact checks in sparse regions) and for the Pretorius zone-4
+# cross-reference.
+
+
+# =============================================================================
+# END OF contact.toml
+# =============================================================================

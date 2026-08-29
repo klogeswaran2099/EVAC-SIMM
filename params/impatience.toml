@@ -1,0 +1,122 @@
+# =============================================================================
+# EVAC-SIM PARAMETER FILE: Impatience Mechanism (Drive Persistence)
+# =============================================================================
+#
+# PRIMARY SOURCE (theory):
+#   Helbing, D., Farkas, I., Vicsek, T. (2000). Nature 407: 487-490.
+#   (The "nervousness" parameter and its dynamics.)
+#
+# PROVENANCE: P3 -> calibrate Phase 4 against V4 (faster-is-slower)
+# and V2b (motivated door flow)
+#
+# PURPOSE: This is the bridge between ORCA (free flow) and the contact
+# model (jam). Without it, agents stop politely at SFPE jam density
+# (3.76 p/m2) and the contact regime never develops — no arching, no
+# compression, no faster-is-slower. The ENTIRE dense-crowd physics
+# would be dead code.
+#
+# MECHANISM: When an agent's actual speed drops significantly below
+# their comfortable speed (because they're stuck in a crowd), their
+# impatience rises. Impatient agents maintain HIGHER desired speed
+# into the crowd, creating the pressure that the contact model resolves.
+# This produces:
+#   1. Arching at bottlenecks (agents pressing into each other form
+#      physical arches that block flow intermittently)
+#   2. Faster-is-slower (beyond an optimum, higher desired speed
+#      REDUCES flow because arching becomes more stable)
+#   3. Motivated door flow (impatient crowds achieve 2.0-3.0 p/s/m
+#      vs 1.4-2.2 for normal motivation — Muller alarm data)
+#
+# DIFFERENCES FROM HELBING'S ORIGINAL:
+#   - We omit the noise-driven term (delta*eta) for determinism
+#   - We omit the contagion term (dN/dt ~ N(1-N)) for simplicity —
+#     post-1.0 if group dynamics demand it
+#   - Our T_I and T_decay are the calibration knobs (Helbing's
+#     original formulation used a single "nervousness" parameter)
+#
+# CALIBRATION TARGETS:
+#   V4: Flow through a bottleneck as a function of desired speed should
+#       be NON-MONOTONIC — increasing desired speed beyond an optimum
+#       REDUCES flow. This is Helbing's signature result.
+#   V2b: Motivated crowds (high impatience) achieve 2.0-3.0 p/s/m at
+#        doors vs 1.4-2.2 for normal motivation.
+# =============================================================================
+
+[meta]
+schema_version      = 1
+spec_version        = "1.1"
+file_purpose        = "Impatience mechanism: ORCA-to-contact bridge"
+source_primary      = "Helbing et al. 2000 (nervousness mechanism)"
+calibration_status  = "uncalibrated"
+
+
+[impatience]
+# Time constant for impatience RISE (when blocked)
+T_I_s                = 45.0
+# How long an agent must be significantly blocked before impatience
+# reaches meaningful levels. After ~45 s of being stuck at <50% of
+# comfortable speed, impatience approaches 0.63 (1-1/e).
+# Calibrate against V4: the onset time of faster-is-slower.
+
+# Time constant for impatience DECAY (when moving freely)
+T_decay_s            = 15.0
+# Impatience decays 3x faster than it rises. Once an agent starts
+# moving again, they "calm down" relatively quickly. This asymmetry
+# (slow rise, fast decay) prevents permanent frustration from brief
+# slowdowns while allowing buildup during prolonged blockage.
+
+# Speed ratio threshold for impatience rise
+threshold_ratio      = 0.5
+# dI/dt > 0 only when v_actual / v_comfort < 0.5.
+# Above 50% of comfortable speed, the agent is making progress and
+# impatience decays. Below 50%, the agent is significantly blocked
+# and impatience rises.
+# The 50% threshold means: an agent moving at 0.4 m/s when their
+# comfortable speed is 1.0 m/s (40%) IS blocked; at 0.6 m/s (60%)
+# they are NOT blocked. This avoids pathological impatience from
+# normal density-related slowdowns.
+
+# Desired speed gain from impatience
+speed_gain           = 0.5
+# v_des = v_comfort * (1 + 0.5 * I), where I is in [0, 1].
+# Maximum effect: fully impatient agent desires 1.5x comfortable speed.
+# Example: an adult male (v0=1.35, v_comfort=1.0 at D=2) becomes fully
+# impatient after ~2 minutes of blockage and desires 1.5 m/s into the
+# crowd. The contact model resolves the resulting pressure.
+
+# Speed cap
+cap_at               = "v0"
+# The desired speed never exceeds the profile's unimpeded speed (v0).
+# This prevents "sprinting" — running is a separate behavior.
+# Documented limitation: children 3-6 have been observed RUNNING at
+# 2.23±0.64 m/s (Lárusdóttir daycare data); our cap at v0 means the
+# model does not represent child running. Post-1.0.
+
+# THE FULL MODEL:
+#   dI/dt = (1/T_I) * max(0, threshold_ratio - v_actual/v_comfort)
+#           - I / T_decay
+#
+#   v_des = v_comfort * (1 + speed_gain * I)
+#
+# BOUNDARY CONDITIONS:
+#   I is clamped to [0, 1] (no negative impatience, no super-impatience)
+#   v_des is clamped to [0, v0] (the cap_at rule)
+#
+# WORKED EXAMPLE (for CI testing):
+#   Agent blocked at v_actual = 0 for 60 s (T_I = 45):
+#     I(t) = (1 - exp(-t/T_I)) for constant blocking
+#     I(60) = 1 - exp(-60/45) = 1 - 0.264 = 0.736
+#     v_des = v_comfort * (1 + 0.5 * 0.736) = v_comfort * 1.37
+#
+#   Agent then moves freely for 30 s (T_decay = 15):
+#     I(t) = I_0 * exp(-t/T_decay)
+#     I(30) = 0.736 * exp(-30/15) = 0.736 * 0.135 = 0.099
+#     v_des = v_comfort * (1 + 0.5 * 0.099) = v_comfort * 1.05
+#
+#   The asymmetry (slow rise, fast decay) is visible: 60 s of blockage
+#   builds 0.736; 30 s of freedom decays it to 0.099.
+
+
+# =============================================================================
+# END OF impatience.toml
+# =============================================================================

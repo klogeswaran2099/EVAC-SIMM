@@ -1,0 +1,93 @@
+# Build directories
+build/
+build-*/
+out/
+cmake-build-*/
+
+# CMake generated
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+install_manifest.txt
+
+# Compiled artifacts
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.pdb
+*.ilk
+
+# IDE files
+.vscode/
+.vs/
+.idea/
+*.swp
+*.swo
+*~
+.vim/
+
+# Visual Studio
+*.vcxproj
+*.vcxproj.filters
+*.sln
+*.suo
+*.user
+
+# Xcode
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Node (viewer)
+node_modules/
+package-lock.json
+dist/
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files
+*.tmp
+*.temp
+*.log
+*.bak
+
+# Coverage / test output
+*.gcov
+*.gcda
+*.gcno
+coverage/
+htmlcov/
+Testing/
+
+# Documentation build
+docs/_build/
+
+# Local configuration (user-specific overrides)
+params/local.toml
+config.local.toml
+
+# Simulation output (never commit run results)
+output/
+results/
+*.trajectory
+*.bin
+
+# Do NOT ignore: generated tables ARE committed (CI enforces freshness)
+# docs/generated/*.md — these are tracked!

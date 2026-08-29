@@ -1,0 +1,234 @@
+# =============================================================================
+# EVAC-SIM PARAMETER FILE: Notification (t_det + t_warn)
+# =============================================================================
+#
+# PRIMARY SOURCES:
+#   SFPE 5th Ed. Ch. 64, Table 64.3 (staff-related delays from historical
+#   incidents) + Detection and Warning Phases: Human Aspect prose
+#   SFPE 5th Ed. Ch. 58, five W's of warning messages
+#   SFPE 5th Ed. Ch. 60, hotel/office worked example (staff investigation
+#   chain)
+#
+# MODEL: t_warn is COMPUTED, not input. Three notification modes:
+#   automatic: t_warn ~= 0 (detection directly triggers alarm)
+#   staff_confirmed: local alarm -> staff investigate -> decide ->
+#     general alarm. t_warn = staff_delay distribution (bounded by failsafe)
+#   staff_discovery: staff member discovers fire -> decides to alarm.
+#     t_warn = staff_delay distribution (bounded by failsafe if enabled)
+#
+# The staff_delay is sampled from a preset distribution below.
+# =============================================================================
+
+[meta]
+schema_version   = 1
+spec_version     = "1.1"
+file_purpose     = "Notification timing: staff delays, failsafe, signal grading"
+source_primary   = "SFPE 5th Ed. Ch. 64 Table 64.3 + Ch. 58 + Ch. 60"
+extraction_date  = "2026-08-28"
+extraction_status = "COMPLETE"
+
+
+# =============================================================================
+# SECTION 1: STAFF-MEDIATED WARNING DELAYS (Table 64.3)
+# =============================================================================
+#
+# [Source]       SFPE 5th Ed. Ch. 64, Table 64.3, p. 2447
+# [L]            Various (UK, USA, Germany, Japan)
+# [N]            [I] — real incidents (fire and non-fire emergencies)
+# [P]            n/a (incident compilations, not population samples)
+# [Collection]   Post-incident investigation reports
+# [Vintage]      post-1985 (incident dates range 1985-2007)
+# [Results]      Delay periods in minutes, with fatality counts
+# [Provenance]   P2 (SFPE 5th Ed., Ch. 64, Table 64.3)
+#
+# The historical incidents and their outcomes:
+#
+#   King's Cross Subway Station:     <15 min delay,   31 fatalities
+#   Düsseldorf Airport:              <27 min delay,   16 fatalities
+#   Dupont Plaza Hotel:              10 min delay,    97 fatalities
+#   Chesterfield Littlewoods store:  0.5-1 min delay,  2 fatalities
+#   Nagasaki Store Fire:             6 min delay,     15 fatalities
+#   Tokyo security staff training:   3.9 min delay,   (exercise)
+#   Ulster Department Stores:        0.5-1.0 min delay, (no fatalities)
+#
+# PATTERN: The fatality count correlates with the delay duration.
+# The 0.5-1 min incidents (Ulster, Chesterfield) had 0-2 deaths;
+# the 10-27 min incidents (Dupont Plaza, Düsseldorf, King's Cross)
+# had 16-97 deaths. This correlation is NOT coincidental — the
+# notification delay IS the time during which the fire grows while
+# occupants remain unaware.
+#
+# USED WHEN: notification.mode = staff_confirmed | staff_discovery
+# =============================================================================
+
+[[staff_delay_preset]]
+id          = "trained_drilled"
+label       = "Trained / drilled retail or office staff"
+median_min  = 0.75
+range_min   = [0.5, 1.0]
+# [Source]       Chesterfield Littlewoods Department store:
+#                0.5-1 min, 2 fatalities
+#                Ulster Department Stores: 0.5-1.0 min, no fatalities
+# [N]            [I] — real fire incidents
+# [Provenance]   P2
+
+[[staff_delay_preset]]
+id          = "untrained_public"
+label       = "Untrained public venue staff"
+median_min  = 5.0
+range_min   = [4.0, 6.0]
+# [Source]       Tokyo security staff training exercise: 3.9 min
+#                Nagasaki Store Fire: 6 min, 15 fatalities
+# [N]            [ET] (Tokyo) / [I] (Nagasaki)
+# [Provenance]   P2
+
+[[staff_delay_preset]]
+id          = "institutional_failure"
+label       = "Worst-case institutional failure (SENSITIVITY ONLY)"
+median_min  = 15.0
+range_min   = [10.0, 27.0]
+# [Source]       Dupont Plaza Hotel: 10 min, 97 fatalities
+#                Düsseldorf Airport: <27 min, 16 fatalities
+#                King's Cross Subway Station: <15 min, 31 fatalities
+# [N]            [I] — real fire incidents
+# [Provenance]   P2
+# NEVER A DEFAULT. The fatality column is why this parameter exists.
+# With failsafe enabled, these delays become structurally impossible.
+# Used ONLY as an explicitly-labeled sensitivity case.
+
+
+# =============================================================================
+# SECTION 2: FAILSAFE MECHANISM
+# =============================================================================
+#
+# [Source]       SFPE 5th Ed. Ch. 64, Detection and Warning prose, p. 2436
+# [Provenance]   P1
+#
+# "Detection and notification systems have 'failsafe' measures to ensure
+#  that once an incident has been detected it is not entirely ignored.
+#  For instance, should a detection signal not be acknowledged or acted
+#  upon within a certain period of time e.g., 2 min then a general alarm
+#  will automatically be signalled. If enabled, these may provide an
+#  upper limit as to the warning time in such a procedure."
+#
+# "However, where this measure is deliberately overridden, disabled
+#  or absent, then the warning delay may not be limited or predicted
+#  by the 'failsafe' setting associated with the system."
+# =============================================================================
+
+[failsafe]
+default_s           = 120
+# "e.g., 2 min" — the example value from the source. Actual failsafe
+# timers vary by installed system; this is the default when the
+# actual value is unknown.
+
+bounds_t_warn       = true
+# When enabled AND not overridden, t_warn is capped at the failsafe
+# value. The staff-delay distribution's upper tail is truncated.
+
+failsafe_overridden = false
+# Worst-case analysis flag. When true, the failsafe is assumed disabled
+# or non-functional. The report MUST state this explicitly:
+# "Failsafe override assumed: t_warn is unbounded by the failsafe timer."
+
+
+# =============================================================================
+# SECTION 3: STAFF BEHAVIOR MODEL
+# =============================================================================
+#
+# [Source]       SFPE 5th Ed. Ch. 64, Detection and Warning prose, p. 2447
+# [Provenance]   P1
+#
+# "Staff members will need to perceive, interpret, determine and then
+#  perform the action — in much the same way as other occupants, all
+#  of which takes time. Although staff may be better trained and have
+#  more experience (both of which will influence the extent of any
+#  delay), they would still have to go through this process."
+#
+# -> Staff are modeled AS OCCUPANTS with modified decision parameters,
+#    not as a separate architecture. Training shortens the PADM stages;
+#    it does not change their structure.
+#
+# ORGANIZATIONAL HIERARCHY EFFECT (Ch. 60 hotel example):
+#   "how willing the receptionist is to activate a fire alarm without
+#    confirmation or permission from his/her boss"
+#   -> Hierarchical organizations inflate t_warn (the receptionist
+#      waits for permission; the manager must be found; the manager
+#      must confirm). Modeled as the upper tail of the staff_delay
+#      distribution in hierarchical-organization scenarios.
+# =============================================================================
+
+[staff_behavior]
+modeled_as                      = "occupant_with_modified_parameters"
+receptionist_confirmation_bias  = true
+staff_advantage_over_alarm      = true
+# The staff-vs-alarm task-count difference (Czech library: 5.6 tasks
+# staff-alerted vs 13.1 tasks alarm-alerted) and the Proulx & Sime
+# 3-4x speed advantage are the empirical bases. Staff presence IS
+# a notification improvement — but it comes at the cost of the
+# staff_delay itself (0.5-27 min by preset).
+
+
+# =============================================================================
+# SECTION 4: FIVE-W MESSAGE GRADING
+# =============================================================================
+#
+# [Source]       SFPE 5th Ed. Ch. 58, Engineering Implications of the PADM,
+#                pp. 2082-2083
+# [Provenance]   P1
+#
+# SUCCESSFUL WARNING MESSAGE FACTORS:
+#   1. Specific about the threat and the risk involved
+#   2. Repetitive
+#   3. Consistent
+#   4. Disseminated via multiple channels
+#   5. Provided by a credible source
+#
+# THE FIVE W's:
+#   Who:  the message source (must be perceived as credible)
+#   What: actions occupants should take (+ how to take them)
+#   When: timing (in rapid-onset events: "immediately")
+#   Where: location of the emergency (who needs to act and who doesn't)
+#   Why:  the hazard and its dangers/consequences
+#
+# SOURCE CREDIBILITY (Ch. 58):
+#   Expertise: access to special skills or information
+#   Trustworthiness: perceived ability to communicate without bias
+#   Varies by receiver: "for some warning receivers, credible sources
+#   may be friends and relatives, and for others, credible sources may
+#   be disaster authorities, such as government officials or fire
+#   fighters."
+#   King's Cross observation: the public looked to police for
+#   instructions and IGNORED transportation staff (unless backed by
+#   police/fire). Credibility gradients by role are real.
+#
+# EMPIRICAL ANCHOR: Proulx & Sime [81]:
+#   Directive live voice (five-W content): 60-90 s start time
+#   Non-directive voice (no five-W content): 75-460 s start time
+#   A 2-5x difference attributable to message content alone.
+# =============================================================================
+
+[[message_grade]]
+id          = "voice_directive"
+label       = "Directive voice message (five-W content)"
+five_w      = ["who", "what", "when", "where", "why"]
+# The five-W-complete message. Empirical anchor: Proulx & Sime
+# directive live voice achieves 60-90 s vs non-directive 75-460 s.
+
+[[message_grade]]
+id          = "voice_basic"
+label       = "Alert-only voice message (no directive content)"
+five_w      = []
+# Missing W's trigger Stage-9 warning in the scenario editor:
+#   "Message lacks [where, why]: expect extended information-seeking."
+#   "Message lacks [what]: occupants must determine appropriate action."
+# The warning estimates the cost: each missing W extends the
+# information-seeking phase (PADM recognition stage).
+
+# Post-1.0: five-W checker in scenario editor scores configured
+# messages interactively and suggests specific improvements.
+
+
+# =============================================================================
+# END OF notification.toml
+# =============================================================================

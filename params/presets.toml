@@ -1,0 +1,431 @@
+# =============================================================================
+# EVAC-SIM PARAMETER FILE: Scenario Preset Library
+# =============================================================================
+#
+# PRIMARY SOURCES:
+#   SFPE 5th Ed. Ch. 57 (Selecting Scenarios — the 10-step methodology
+#   and the hotel worked example)
+#   SFPE 5th Ed. Ch. 59 (route manipulation examples: exit discount,
+#   route imbalance, movement attributes)
+#   SFPE 5th Ed. Ch. 58 (warden placement; group behavior)
+#   SFPE 5th Ed. Ch. 56 (egress strategies: simultaneous, phased,
+#   protect-in-place, relocation)
+#   SFPE 5th Ed. Ch. 64 (alarm-quality data; staff delay data)
+#
+# Each preset is a Design Scenario template per Ch. 57's methodology:
+#   - A named life-safety challenge (the issue that could cause failure)
+#   - A coupled fire + occupant scenario
+#   - Selection rationale (why this challenge tests the design)
+#   - Expected outcome (where documented — from Handbook worked examples)
+#   - Sensitivity variables (what to vary to test robustness)
+# =============================================================================
+
+[meta]
+schema_version   = 1
+spec_version     = "1.1"
+file_purpose     = "Scenario preset library organized by life-safety challenge"
+source_primary   = "SFPE 5th Ed. Chs. 56, 57, 58, 59, 64"
+extraction_date  = "2026-08-28"
+extraction_status = "COMPLETE"
+
+
+# =============================================================================
+# PRESET 1: EXIT DISCOUNT
+# =============================================================================
+# Challenge: Familiar exits create a bottleneck; a fire at the primary
+#            means of egress blocks the route most people will use.
+# Rationale: "It is well-established that people tend to move towards
+#            familiar exits in emergencies" (Ch. 57, p. 2050, citing
+#            Sime [7]). A fire at the main exit converts the population's
+#            PREFERENCE into their VULNERABILITY.
+# Code basis: BS5588 requires the largest exit to be discounted;
+#             NFPA 101 requires evaluating fire in the primary means
+#             of egress (both cited in Ch. 59, p. 2137).
+# Expected: Ch. 59 Example 2 — full stair loss: 25.4 -> 50.4 min (2x)
+# =============================================================================
+
+[[preset]]
+id          = "exit_discount"
+challenge   = "familiar_exit_bottleneck"
+description = "Largest exit blocked by the incident (code-mandated scenario)"
+expected_outcome = "Evacuation time roughly doubles vs baseline"
+
+[preset.fire]
+location     = "primary_means_of_egress"
+blocked_exit = "largest"
+
+[preset.occupant]
+route_use    = "familiarity_weighted"
+# is_main_exit / daily_use flags from the building schema boost the
+# blocked exit's familiar weight, ensuring the population's preference
+# for it is represented BEFORE it's blocked. This tests whether the
+# REMAINING exits have adequate capacity for the redirected flow.
+
+# [Source]       Ch. 59 p. 2137: "In some existing codes require such
+#                forms of analysis. For instance, in the British
+#                Standard BS5588, the largest exit is discounted,
+#                assumed blocked by the incident. In NFPA 101 one
+#                scenario requires the evaluation of the impact of
+#                a fire located in the primary means of egress."
+# [Provenance]   P1
+
+
+# =============================================================================
+# PRESET 2: ROUTE IMBALANCE
+# =============================================================================
+# Challenge: Occupants use exits by familiarity, not by design capacity.
+#            One route gets overloaded while another is underused.
+# Rationale: Ch. 59 p. 2138: "egress routes are rarely used according
+#            to their design capacity... Instead, routes are used
+#            according to occupant familiarity, visual access, the
+#            procedure in place, and the evolution of the incident."
+# Expected: Ch. 59 Example 2 — 75/25 split: 25.4 -> 37.9 min (+49%)
+# =============================================================================
+
+[[preset]]
+id          = "route_imbalance"
+challenge   = "familiarity_vs_design_capacity"
+description = "75% of population uses one stair (familiarity-driven)"
+expected_outcome = "Evacuation time increases ~50% vs balanced use"
+
+[preset.fire]
+location     = "none_required"
+
+[preset.occupant]
+route_use_proportions = [0.75, 0.25]
+# Override for the default 50/50 split. Represents familiarity-driven
+# imbalance (one stair is nearer the daily-use exit / elevator lobby).
+# The building schema's is_main_exit and daily_use flags generate
+# this imbalance automatically when familiarity routing is enabled.
+
+# [Source]       Ch. 59 p. 2138: "If it is assumed that 75% of the
+#                population make use of one of the staircases, then
+#                applying the first-order model produces an overall
+#                egress time of approximately 37.9 min."
+# [Provenance]   P1
+
+
+# =============================================================================
+# PRESET 3: ALARM ABSENT
+# =============================================================================
+# Challenge: Notification failure — no functioning alarm, or alarm
+#            inaudible in critical areas.
+# Rationale: The historical incidents in Table 64.4 with the worst
+#            outcomes share one feature: no alarm notification.
+#            MGM Grand (no alarm, 85 deaths): median pre-evac 60 min.
+#            WTC '93 (no alarm): median 5-10 min.
+#            Forest Laneway: median 3.1 hours.
+# =============================================================================
+
+[[preset]]
+id          = "alarm_absent"
+challenge   = "notification_failure"
+description = "No functioning alarm; incident-grade pre-movement distributions"
+
+[preset.fire]
+location     = "any"
+
+[preset.occupant]
+alarm_quality = "absent"
+# Selects the incident-grade pre-movement distributions from
+# premovement.toml:
+#   business: median 900 s (15 min), 99th percentile ~48 min
+#   residential: median 3000 s (50 min), 99th percentile ~13.5 h
+
+# [Source]       Table 64.4: MGM Grand (no alarm, 60-min median);
+#                WTC '93 (no alarm, 5-10-min medians);
+#                Forest Laneway (median 3.1 hours)
+# [N]            [I] — real fire incidents
+# [Provenance]   P2
+
+
+# =============================================================================
+# PRESET 4: MANAGED VENUE
+# =============================================================================
+# Challenge: Staff-mediated warning — the venue's procedure requires
+#            staff confirmation before the general alarm sounds.
+# Rationale: Major public venues delay general alarm to avoid false
+#            evacuations (commercially costly, publicly unacceptable,
+#            and prejudicial to future alarm credibility). The trade:
+#            staff confirmation delay vs. false-alarm prevention.
+# Trade-off: Phased evacuation trades notification tardiness (Table 64.3:
+#            staff delays 0.5-27 min) against response prolongation
+#            (premovement.toml: two-stage first-stage penalty 3-4x).
+#            Both sides are priced. This is the assembly/convention-
+#            center configuration.
+# =============================================================================
+
+[[preset]]
+id          = "managed_venue"
+challenge   = "staff_mediated_warning"
+description = "Staff confirmation + failsafe + phased zones (assembly)"
+
+[preset.fire]
+location     = "any"
+
+[preset.occupant]
+notification_mode = "staff_confirmed"
+failsafe_s        = 120
+
+# Phased evacuation zones (Ch. 56 strategies):
+#   Event floor + 2 above + 2 below: activation_s = 0
+#   Remaining floors: activation_s = 420 (7 min default, adjustable)
+# Zone activation offsets implement the phased pattern.
+
+# [Source]       Ch. 64 Table 64.3 (staff delay presets) + failsafe
+#                prose (p. 2436) + Ch. 56 phased strategy + Ch. 60
+#                hotel staff-investigation chain
+# [Provenance]   P1/P2
+
+
+# =============================================================================
+# PRESET 5: SLEEPING RESIDENTIAL
+# =============================================================================
+# Challenge: Sleeping guests respond slowly; children may not awaken
+#            to standard alarms; impaired occupants need more preparation.
+# Rationale: The most challenging life-safety configuration — sleeping
+#            occupants who cannot see, smell, or hear the fire and who
+#            need to WAKE UP, assess, prepare, and then move.
+# Key user decision: signal_class (see sleeping.toml matrix):
+#   tone_high: 57% of children 5-10 do NOT awaken at 89 dBA
+#   voice_parent: 100% of children awaken, 9x faster than tone
+#   bed_shaker: 93-100% for all populations including deaf
+# =============================================================================
+
+[[preset]]
+id          = "sleeping_residential"
+challenge   = "sleeping_guests_slow_response"
+description = "Hotel/apartment at night; full arousal + preparation model"
+
+[preset.fire]
+location     = "guest_room"
+type         = "rapid_flaming_high_hrr"
+# Ch. 57: "a rapidly growing flaming fire with a high heat release
+# rate is considered most relevant for the hotel room"
+
+[preset.occupant]
+sleeping     = true
+signal_class = "configurable"
+# THE KEY USER DECISION. The sleeping.toml matrix determines:
+#   - Who awakens (P(awaken) by signal x population x intensity)
+#   - How fast (time-to-awaken by signal)
+#   - Who DOESN'T awaken (reported as did_not_awaken outcome class)
+
+# [Source]       Ch. 64 Table 64.13 + Ch. 57 hotel worked example
+# [Provenance]   P2/P1
+
+
+# =============================================================================
+# PRESET 6: SPRINKLERED REFUGE
+# =============================================================================
+# Challenge: Mobility-impaired occupants cannot use stairs; no evacuation
+#            elevators; they must wait in a protected location.
+# Rationale: "Individual floors within fully sprinkler protected
+#            buildings are considered to meet the requirements for
+#            area of refuge." (Ch. 56, p. 2022) — a code provision
+#            that simplifies refuge modeling in sprinklered buildings.
+# =============================================================================
+
+[[preset]]
+id          = "sprinklered_refuge"
+challenge   = "mobility_impaired_no_evac_elevators"
+description = "Wheelchair/rollator users wait on floor (sprinklered building)"
+
+[preset.fire]
+location     = "any"
+
+[preset.occupant]
+egress_class = "refuge"
+sprinklered  = true
+# In a sprinklered building, the occupant's own floor qualifies as a
+# refuge — no dedicated refuge room needed. Wheelchair and rollator
+# users route to the designated waiting area on their floor and await
+# assisted evacuation or rescue.
+
+# [Source]       Ch. 56: "Individual floors within fully sprinkler
+#                protected buildings are considered to meet the
+#                requirements for area of refuge" [P1]
+# [Provenance]   P1
+
+
+# =============================================================================
+# PRESET 7: WARDEN DISTRIBUTION
+# =============================================================================
+# Challenge: Untrained transitory population needs leadership to initiate
+#            evacuation quickly.
+# Rationale: Ch. 58 leadership implications: "strategically place these
+#            'quick responders' throughout the building (rather than
+#            all in one place) to promote faster response from other
+#            building occupants."
+# Design: Run as an A/B comparison — distributed vs. concentrated.
+# Expected: distributed placement promotes faster population-wide
+#           response because each warden's social influence reaches
+#           more occupants.
+# =============================================================================
+
+[[preset]]
+id          = "warden_distribution"
+challenge   = "untrained_transitory_population"
+description = "Distributed vs. concentrated quick-responders (A/B comparison)"
+
+[preset.fire]
+location     = "any"
+
+[preset.occupant]
+staff_placement = "distributed|concentrated"
+# Two variants run as an A/B pair (UC-4 design-variant comparison).
+
+# [Source]       Ch. 58 leadership implications [P1]
+# [Provenance]   P1
+
+
+# =============================================================================
+# PRESET 8: MAINTENANCE OUTAGE
+# =============================================================================
+# Challenge: Safety systems unavailable during maintenance — the fire
+#            occurs while the sprinkler system is turned off for repairs.
+# Rationale: This is the Handbook's OWN chosen worst-credible-case for
+#            a hotel — the SELECTED design fire scenario from Ch. 57's
+#            worked example. System unavailability is not failure —
+#            it is a planned state that happens to coincide with the
+#            incident.
+# =============================================================================
+
+[[preset]]
+id          = "maintenance_outage"
+challenge   = "system_unavailability"
+description = "Sprinkler off for repairs + door open + sleeping occupants"
+
+[preset.fire]
+location   = "hotel_room"
+sprinkler  = "off_for_repairs"
+barrier    = "door_open"
+# THE SELECTED SCENARIO from Ch. 57's worked example:
+#   "Fire started in a garbage container and spread to the curtain
+#    and mattress. Nobody was in the room of fire origin. The
+#    sprinkler system did not activate because the water supply
+#    was turned off for repairs. The fire spread from the room
+#    door to the corridor of the hotel. For life safety calculations,
+#    assume that occupants were asleep when the fire started."
+
+[preset.occupant]
+sleeping   = true
+# All guests asleep in rooms; one accessible room per floor occupied;
+# maximum room capacity; unfamiliar and untrained.
+
+# [Source]       Ch. 57 worked example, p. 2066 [P1]
+# [Provenance]   P1
+# NOTE: This is the Handbook's OWN chosen worst-credible-case.
+# Flagship demo scenario AND named V&V case.
+
+
+# =============================================================================
+# SECTION 2: FLAGSHIP SCENARIOS (complete demo + V&V specifications)
+# =============================================================================
+# These are not TOML parameters — they are specification blocks that
+# the scenario editor materializes as complete Design Scenario objects.
+# =============================================================================
+
+
+# =============================================================================
+# FLAGSHIP 1: HOTEL (Ch. 57 worked example — COMPLETE)
+# =============================================================================
+#
+# BUILDING:
+#   20-story hotel tower above a complex (4 basement parking levels,
+#   4 shopping floors with atrium). Sprinklered, voice alarm.
+#   Ground floor: lobby + restaurant (open-plan, no partition),
+#                 kitchen, 3 elevators, 2 independent evacuation stairs.
+#   Floors 2-20: hotel rooms (ONE accessible room per floor, near
+#                elevators), storage rooms, 3 elevators, 2 stairs.
+#   NO evacuation elevators.
+#
+# DESIGN SCENARIO: Maintenance outage preset (above):
+#   Fire in guest room; sprinkler off for repairs; door open;
+#   all guests asleep; maximum room capacity.
+#
+# SENSITIVITY VARIABLES (Ch. 57's own list, p. 2067):
+#   1. transitory — familiarity with the building
+#   2. social groupings — alone, couples, families
+#   3. age ranges — adults, children
+#   4. vulnerabilities — types of disabilities
+#   5. intoxicated — level of intoxication
+#
+# EXERCISES (what this scenario tests in our system):
+#   - Sleeping arousal model (signal_class × population, sleeping.toml)
+#   - Wheelchair egress (accessible rooms, no evac elevators -> refuge)
+#   - Route familiarity (lobby bottleneck, is_main_exit weighting)
+#   - Group behavior (families with children, min-member speed)
+#   - Pre-movement (asleep + prepare, impaired multipliers)
+#   - Hydraulic Mode: Purser two-scenario RSET with regime flag
+#   - Safety factor framework (all four equations + critical factor)
+#
+# STATUS: Flagship demo scenario + named V&V case, cited to Ch. 57.
+# =============================================================================
+
+
+# =============================================================================
+# FLAGSHIP 2: HOTEL/OFFICE MIXED (Ch. 60 worked example — COMPLETE)
+# =============================================================================
+#
+# BUILDING:
+#   20 stories, ~1200 m2/floor, 3 m floor height.
+#   Floors 1-10: hotel (segmented floor plan, guest rooms)
+#   Floors 11-20: office (open floor plan)
+#   Two 1.11 m (44 in.) stairs at ends of floor plan, serving all floors.
+#   36-in. doors at stair entries (NOT mechanically held open).
+#
+# POPULATION (2 a.m. fire on 5th floor):
+#   Hotel floors: 100 persons/floor (maximum room occupancy) x 10 = 1000
+#   Office floors: 10 persons/floor (cleaning staff + overnight) x 10 = 100
+#   Total: 1100
+#   (Time-of-day population: Ch. 60's methodology for estimating
+#    occupancy by time — hotels at max at 2 a.m., offices at skeleton crew)
+#
+# NOTIFICATION:
+#   Staff investigation chain — local alarm sounds -> staff member
+#   investigates -> decides whether to sound general alarm.
+#   Staff_delay from notification.toml applies (untrained_public preset
+#   at 5 min median, bounded by failsafe at 120 s).
+#   (Ch. 60: "Once an alarm sounds in an area of the building, a staff
+#    member will investigate. The staff member then decides whether to
+#    sound the main building alarm.")
+#
+# FIRE ORIGIN (Ch. 60 + NFPA statistics):
+#   Guest room on 5th floor. "even though only 12% of hotel and motel
+#   fires began in bedrooms, these fires caused a majority of the
+#   deaths and injuries" [Ahrens, NFPA statistics].
+#   Potential causes: intentional, cooking equipment (in room),
+#   heating equipment.
+#
+# COUNTERFLOW TRIGGER (documented, not modeled in 1.0):
+#   Fire station across street; response < 2 min; evacuation > 10 min.
+#   "the simulation of the interaction of fire fighters and occupants
+#    in the stairways should be considered" (Ch. 60).
+#   Our counterflow exclusion is documented with this trigger condition
+#   and the Peacock firefighter-entry data (89->188-220 s pre-movement
+#   penalty) as the quantified cost.
+#
+# STAIR GEOMETRY (Eq. 60.1 verification):
+#   b = 1.1 m, L' = 2.0 m, theta = 37 deg, 8 steps of 19/25 cm per flight
+#   L = 2*2.0/cos(37) + 4*1.1 = 5.01 + 4.4 = 9.5 m (verified)
+#
+# SENSITIVITY:
+#   - Doors held open vs. closed (NFPA hotel-fire statistics support both)
+#   - Fire origin by room type (statistics-guided)
+#   - Time of day (2 a.m. vs. 2 p.m. — population inversion)
+#
+# EXERCISES:
+#   - Mixed-occupancy populations (sleeping + working simultaneously)
+#   - Staff investigation chain (notification.toml)
+#   - Eq. 60.1 stair geometry (golden test vector)
+#   - Time-of-day population estimation
+#   - Counterflow trigger documentation
+#
+# STATUS: Second flagship demo + V&V case, cited to Ch. 60.
+# =============================================================================
+
+
+# =============================================================================
+# END OF presets.toml
+# =============================================================================

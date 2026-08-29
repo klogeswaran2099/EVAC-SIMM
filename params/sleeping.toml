@@ -1,0 +1,617 @@
+# =============================================================================
+# EVAC-SIM PARAMETER FILE: Sleeping Occupant Arousal
+# =============================================================================
+#
+# PRIMARY SOURCE:
+#   SFPE 5th Ed. Ch. 64, Table 64.13 (complete), pp. 2463-2469
+#   (Studies by Bruck, Thomas, Ball, Smith, Du Bois, Ashley, Kahn,
+#    Zepelin, Nober — predominantly Australian and American)
+#
+# MODEL: For sleeping occupants, pre-movement time = time to awaken
+# (signal × population × intensity × BAC dependent) + preparation time
+# (impaired multiplier from profiles.toml applies).
+#
+# v1.0->v1.1 CHANGE: The v1.0 flat "x2.0 multiplier for sleeping" is
+# WITHDRAWN. It was a mechanism-error: sleeping is a TWO-STAGE process
+# (arousal + preparation), not a scaling of awake response. The arousal
+# stage depends on signal characteristics in ways that a flat multiplier
+# cannot represent:
+#   - A tone alarm fails for 43% of children 5-10 at 89 dBA
+#   - A parent's voice succeeds for 100% and works 9x faster
+#   - A bed shaker achieves 93-100% for deaf occupants who cannot
+#     hear ANY audible alarm
+#   - 0.05 BAC doubles time-to-awaken but preserves eventual awakening
+#   - Low-frequency tones are alcohol-resistant; strobes are not
+#
+# NON-AWAKENING POLICY: Occupants who do not awaken under the configured
+# signal are surfaced in reports as a DISTINCT OUTCOME CLASS with their
+# own count. They are NEVER silently converted to infinite delay or to
+# default awakening. The report must state:
+#   "N occupants did not awaken under the configured signal x population
+#    x intensity."
+# This is a life-safety outcome, not a modeling artifact.
+# =============================================================================
+
+[meta]
+schema_version   = 1
+spec_version     = "1.1"
+file_purpose     = "Sleeping occupant arousal model: signal x population x BAC"
+source_primary   = "SFPE 5th Ed. Ch. 64, Table 64.13 (complete)"
+extraction_date  = "2026-08-28"
+extraction_status = "COMPLETE"
+
+
+# =============================================================================
+# SECTION 1: SIGNAL CLASSES
+# =============================================================================
+#
+# Eight signal classes, ordered roughly by effectiveness for the
+# general population (most to least effective across all populations):
+#   1. voice_parent (personalized voice)
+#   2. tone_low (low-frequency T-3)
+#   3. voice_basic (generic voice)
+#   4. naturalistic (fire sounds)
+#   5. bed_shaker (tactile)
+#   6. pillow_shaker (tactile)
+#   7. tone_high (standard residential alarm)
+#   8. strobe (visual — WEAKEST class despite code mandate)
+#
+# The ordering changes by population — for deaf occupants, tactile
+# signals dominate; for hearing-impaired, low-frequency tones work.
+# =============================================================================
+
+[[signal_class]]
+id    = "tone_high"
+label = "High-frequency tone alarm (3100-4000 Hz)"
+description = "Standard residential smoke alarm. Most common installed signal. Weakest for children, elderly, hearing-impaired, and alcohol-impaired."
+
+[[signal_class]]
+id    = "tone_low"
+label = "Low-frequency T-3 alarm (500-2500 Hz)"
+description = "Temporal-3 pattern at lower frequencies. More effective across all populations, especially hearing-impaired and alcohol-impaired. Recommended for sleeping accommodations."
+
+[[signal_class]]
+id    = "voice_basic"
+label = "Generic voice (actor/recorded, non-personalized)"
+description = "Pre-recorded or live voice without personalization. More effective than tone alarms for children."
+
+[[signal_class]]
+id    = "voice_parent"
+label = "Parent's voice (personalized, includes child's name)"
+description = "Recorded parent voice calling the child's name. The most effective signal for sleeping children — 100% awakening, 9x faster than standard alarms."
+
+[[signal_class]]
+id    = "naturalistic"
+label = "Naturalistic fire sounds (glass breaking, fire sounds)"
+description = "Sound of actual fire events. Effective for deep sleepers who have been primed to recognize the sounds."
+
+[[signal_class]]
+id    = "strobe"
+label = "Strobe light (177-420 candela)"
+description = "Code-mandated accessibility signal. DATA SHOWS THIS IS THE WEAKEST SIGNAL CLASS — wakes only 57-68% of hearing-impaired and 34-57% of normal-hearing sleepers. Outperformed by every tactile signal."
+
+[[signal_class]]
+id    = "bed_shaker"
+label = "Bed shaker (T-3 pulse or intermittent)"
+description = "Vibrating device placed under mattress or bed frame. Achieves 82-100% across all populations including deaf. Intermittent pattern slightly more effective than continuous."
+
+[[signal_class]]
+id    = "pillow_shaker"
+label = "Pillow shaker (T-3 pulse)"
+description = "Vibrating device placed under pillow. Achieves 97% for hearing-impaired. More localized than bed shaker."
+
+
+# =============================================================================
+# SECTION 2: AWAKENING PROBABILITY AND TIME-TO-AWAKEN MATRIX
+# =============================================================================
+#
+# [Source]       SFPE 5th Ed. Ch. 64, Table 64.13 (complete)
+# [L]            Australia (predominantly), USA, Belgium
+# [N]            [ET] — experimental trials in own homes or laboratories
+# [P]            8-123 per study (see individual entries)
+# [Collection]   EEG (laboratory studies), wrist actigraphy (home studies),
+#                parent observation, button press
+# [Vintage]      post-1985 (all studies)
+# [Provenance]   P2
+#
+# BLANK CELLS = UNMEASURED. They remain blank (the honest-absence
+# convention per Ch. 64's dash convention). Interpolation ACROSS
+# populations is forbidden. Within-population intensity interpolation
+# is linear in dBA between measured points.
+#
+# The studies predominantly used two methods:
+#   Constant stimulus: signal at fixed intensity; % awakening measured
+#   Method of limits: signal intensity increases until awakening;
+#     mean Auditory Arousal Threshold (AAT) reported in dBA
+#
+# All studies involved stage 4 (deep) sleep or full-night monitoring.
+# Stage 4 has the highest arousal thresholds; lighter stages awaken
+# more easily.
+# =============================================================================
+
+# --- CHILDREN (the population where signal choice matters most) ---
+
+[[awakening]]
+signal                  = "tone_high"
+population              = "children_5_10"
+p_awaken                = 0.67
+p_awaken_range          = [0.57, 0.78]
+intensity_dba           = 89
+# [Source]       Bruck et al. [95] via Table 64.13: 4000 Hz alarm,
+#                ages 6-10, 89±3 dBA at pillow:
+#                57.1% within 60 s (n=14)
+#                Bruck & Thomas [88]: residential alarm, 50-80 dBA,
+#                ages 5-15: 22% during alarm + 2% after + 17% unclear
+#                timing (n=123)
+# [P]            n=14 (Bruck et al.) / n=123 (Bruck & Thomas)
+# [N]            [ET] — own homes, wrist actigraphy
+# [Collection]   Wrist actigraphy (16 s activity data)
+# [Provenance]   P2
+# NOTE: The 57.1% value was OCR-ambiguous in the first transmission;
+# confirmed by consistent double transmission across two independent
+# pastes. The range [0.57, 0.78] spans the two studies' different
+# methodologies and age ranges.
+
+[[awakening]]
+signal                  = "tone_low"
+population              = "children_5_10"
+p_awaken                = 0.96
+intensity_dba           = 89
+# [Source]       Bruck et al. [95]: T-3 low frequency (500-2500 Hz):
+#                96.4% (n=14)
+# [P]            n=14
+# [N]            [ET]
+# [Provenance]   P2
+
+[[awakening]]
+signal                  = "voice_basic"
+population              = "children_5_10"
+p_awaken                = 0.97
+intensity_dba           = 89
+# [Source]       Bruck et al. [95]: mother's voice: 100% (n=19);
+#                actor's voice: 94.4% (n=14). Each participant given
+#                2 presentations.
+# [P]            n=19 (mother) / n=14 (actor)
+# [Provenance]   P2
+
+[[awakening]]
+signal                  = "voice_parent"
+population              = "children_6_12"
+p_awaken                = 1.00
+time_to_awaken_median_s = 20
+intensity_dba           = 100
+# [Source]       Smith et al. [91] via Table 64.13: parent voice alarm
+#                (includes child's name), ages 6-12, hospital setting:
+#                100% awakening, median 20 s to awaken (n=24)
+# [P]            n=24 (11 M, 13 F)
+# [N]            [ET] — hospital, EEG-verified sleep stage
+# [Collection]   EEG; alarm presented in first and second cycle stage 4
+# [Provenance]   P2
+# NOTE: A 9x speed difference vs standard alarm (180 s median) at
+# equal 100% success rate. Personalization is the mechanism.
+# The most dramatic single finding in the entire Table 64.13 corpus.
+# The voice message was recorded by the child's mother OR father and
+# included the child's first name.
+
+[[awakening]]
+signal                  = "tone_high"
+population              = "children_6_12"
+p_awaken                = 1.00
+time_to_awaken_median_s = 180
+intensity_dba           = 100
+# [Source]       Smith et al. [91]: STANDARD residential alarm for
+#                comparison — 100% eventually awaken but median 180 s
+#                (n=24, same children as the voice_parent entry)
+# [Provenance]   P2
+# NOTE: Same study, same children, same 100% rate — but 9x slower.
+# The paired comparison within a single study is the strongest
+# possible experimental design. Children were pre-exposed to a
+# message including the child's name; order of alarm presentation
+# was varied with no statistical association found.
+
+[[awakening]]
+signal                  = "tone_high"
+population              = "children_6_17"
+p_awaken                = 0.22
+p_awaken_range          = [0.15, 0.30]
+intensity_dba           = 60
+# [Source]       Bruck [98] via Table 64.13: residential alarm at
+#                60±3 dBA: 15% woke both nights, 30% one night
+#                (n=20, ages 6-17, two nights per participant)
+# [P]            n=20 (9 M, 11 F)
+# [N]            [ET] — own homes, wrist actigraphy
+# [Provenance]   P2
+# NOTE: At only 60 dBA (typical pillow-level intensity in a large room
+# or with a closed door), the standard alarm fails for 70-85% of
+# children across two nights. THIS is why the intensity parameter
+# matters — the same signal at 89 dBA achieves 57-78% and at 100 dBA
+# achieves 100%.
+
+[[awakening]]
+signal                  = "naturalistic"
+population              = "adults_18_25"
+p_awaken                = 1.00
+intensity_dba          = 95
+note                    = "AAT ~50.0 dBA; 100% at or before 95 dBA"
+time_to_awaken_mean_s   = 198
+time_to_awaken_sd_s     = 173
+# [Source]       Ball & Bruck [94] via Table 64.13: naturalistic house
+#                fire sounds (glass explosion, fire sounds), ages 18-25,
+#                deep sleepers: 100% at or before 95 dBA (n=8)
+# [P]            n=8 (4 M, 4 F)
+# [N]            [ET] — own homes (2 in laboratory), EEG
+# [Provenance]   P2
+
+# --- ADULTS ---
+
+[[awakening]]
+signal                  = "tone_high"
+population              = "adults_30_59"
+p_awaken                = 1.00
+time_to_awaken_max_s    = 32
+intensity_dba           = 60
+# [Source]       Bruck [98]: same 60 dBA as the children_6_17 entry,
+#                ages 30-59: 100% within 32 s, both nights (n=16)
+# [P]            n=16 (8 M, 8 F)
+# [N]            [ET] — own homes, wrist actigraphy
+# [Provenance]   P2
+# NOTE: The adult-child gap at matched intensity (60 dBA):
+# adults 100% in 32 s vs children 15-30%.
+# The deepest sleep is in childhood — this is the key demographic
+# finding for sleeping-occupancy scenarios.
+
+[[awakening]]
+signal                  = "tone_high"
+population              = "young_adults"
+p_awaken                = 1.00
+note                    = "threshold 82-101 dBA by sleep stage and age"
+intensity_dba           = 95
+# [Source]       Zepelin et al. [101] via Table 64.13: auditory arousal
+#                thresholds by age group and sleep stage:
+#                  18-25 yr: stage 4 = 101 dBA, stage 2 = 82, REM = 82 (n=9)
+#                  40-48 yr: stage 4 = 87,  stage 2 = 71, REM = 81 (n=9)
+#                  52-71 yr: stage 4 = 71,  stage 2 = 61, REM = 66 (n=9)
+# [P]            n=27 total (9 per age group)
+# [N]            [ET] — laboratory, direct-to-ear presentation
+# [Collection]   EEG; method of limits, tone at 2-min intervals
+# [Provenance]   P2
+# NOTE: COUNTERINTUITIVE but consistent across the literature:
+# young adults (18-25) have the HIGHEST arousal thresholds (deepest
+# sleep), while elderly have the LOWEST. Stage 4 (deep sleep) has
+# the highest threshold in all age groups. This means:
+#   - College dormitories are HARDER to alarm than nursing homes
+#   - The "impairment" of age actually helps arousal
+#   - Stage 4 is the worst case — all our thresholds assume it
+
+# --- ELDERLY ---
+
+[[awakening]]
+signal                  = "tone_low"
+population              = "elderly_65_83"
+p_awaken                = 0.99
+note                    = "threshold ~48.0 dBA mean (T-3 mixed frequency)"
+intensity_dba           = 50
+# [Source]       Bruck & Thomas [89] via Table 64.13: T-3 mixed
+#                frequency: mean AAT 48.0±13.3 dBA (n=45, ages 65-83)
+# [P]            n=45 (22 M, 23 F)
+# [N]            [ET] — own homes, EEG, method of limits
+# [Provenance]   P2
+# NOTE: Elderly wake to QUIETER signals than young adults.
+# The 48 dBA threshold is remarkably low — a low-frequency T-3 at
+# conversational volume wakes 99% of elderly sleepers.
+
+[[awakening]]
+signal                  = "voice_basic"
+population              = "elderly_65_83"
+p_awaken                = 0.97
+note                    = "threshold ~55.9 dBA mean (PV male voice)"
+intensity_dba           = 56
+# [Source]       Bruck & Thomas [89]: PV male voice (10 s loop):
+#                mean AAT 55.9±19.2 dBA (n=45)
+# [Provenance]   P2
+
+[[awakening]]
+signal                  = "tone_high"
+population              = "elderly_65_83"
+p_awaken                = 0.99
+note                    = "threshold ~63.7 dBA mean (T-3 high freq)"
+intensity_dba           = 64
+# [Source]       Bruck & Thomas [89]: T-3 high frequency (>3000 Hz):
+#                mean AAT 63.7±15.3 dBA (n=45)
+# [Provenance]   P2
+# NOTE: High-frequency tones are LESS effective for elderly (threshold
+# 63.7 dBA vs 48.0 for mixed-frequency T-3). Age-related hearing loss
+# affects high frequencies first. For elderly sleeping populations,
+# low-frequency alarms are clearly superior.
+
+# --- HEARING-IMPAIRED ---
+
+[[awakening]]
+signal                  = "tone_high"
+population              = "hearing_impaired"
+p_awaken                = 1.00
+intensity_dba           = 75
+# [Source]       Thomas & Bruck [90] via Table 64.13: 520 Hz T-3:
+#                100% at <=75 dBA (n=38, mild-moderate hearing loss)
+# [P]            n=38 (16 M, 22 F, ages 18-77)
+# [N]            [ET] — own homes, EEG, method of limits
+# [Provenance]   P2
+# NOTE: Low-frequency signals work for hearing-impaired at moderate
+# intensity. The same study showed 3100 Hz pure tone: only 85% —
+# high-frequency signals lose effectiveness with hearing loss.
+
+[[awakening]]
+signal                  = "strobe"
+population              = "hearing_impaired"
+p_awaken                = 0.68
+note                    = "at 420 cd (maximum tested intensity)"
+# [Source]       Thomas & Bruck [90]: strobe 177-420 cd:
+#                58% at <=420 cd (n=38)
+#                Du Bois/Ashley [92,93]: strobe 110 cd:
+#                57% deaf / 34% hard-of-hearing / 32% normal hearing
+# [P]            n=38 (Thomas & Bruck) / n=32-45 (Du Bois)
+# [N]            [ET]
+# [Provenance]   P2
+# CRITICAL FINDING: Strobes are the WORST-performing signal class,
+# even for the deaf population they are mandated to serve.
+# Bed shakers achieve 93-100% for the same populations.
+# This is code-relevant — strobes are the CODE-MANDATED accessibility
+# signal in many jurisdictions, and the data says they underperform
+# every tactile alternative. Theory Manual finding; potentially a
+# regulatory submission finding.
+
+[[awakening]]
+signal                  = "bed_shaker"
+population              = "hearing_impaired"
+p_awaken                = 0.93
+# [Source]       Thomas & Bruck [90]: bed shaker (T-3 pulse):
+#                89% at highest intensity (n=38)
+#                Du Bois [93]: intermittent bed shaker:
+#                93% all groups (n=111 total)
+# [Provenance]   P2
+
+[[awakening]]
+signal                  = "bed_shaker"
+population              = "deaf"
+p_awaken                = 0.97
+# [Source]       Du Bois [93] via Table 64.13: intermittent bed shaker:
+#                100% (all groups including profoundly deaf);
+#                continuous: 93% deaf (n=32 deaf / 45 hard-of-hearing /
+#                34 normal hearing)
+# [P]            n=111 total across three hearing-level groups
+# [N]            [ET] — presented in sleep stages 4, 2, REM
+# [Provenance]   P2
+# NOTE: Intermittent pattern achieves 100%; continuous achieves 93%.
+# The intermittent pattern's variation may be more arousing than
+# constant vibration. We use 0.97 as the conservative midpoint.
+
+[[awakening]]
+signal                  = "pillow_shaker"
+population              = "hearing_impaired"
+p_awaken                = 0.97
+# [Source]       Thomas & Bruck [90]: pillow shaker (T-3 pulse):
+#                97% at highest intensity (n=38)
+# [Provenance]   P2
+
+[[awakening]]
+signal                  = "tone_high"
+population              = "deaf"
+p_awaken                = 0.0
+# [Source]       Du Bois [93]: standard 3100 Hz alarm at >75 dBA:
+#                0% for profoundly deaf (n=32)
+# [P]            n=32 (profoundly deaf)
+# [N]            [ET]
+# [Provenance]   P2
+# NOTE: Zero. Not "low" — ZERO. Audible alarms do not work for the
+# profoundly deaf, regardless of intensity. This is why the
+# signal_preferences field exists on deaf profiles — the scenario
+# MUST configure a non-audible signal (bed shaker, pillow shaker,
+# or strobe) for deaf occupants, or the model correctly reports
+# that they do not awaken.
+
+[[awakening]]
+signal                  = "tone_low"
+population              = "deaf"
+p_awaken                = 0.11
+# [Source]       Du Bois [93]: low-frequency (450 Hz) smoke detector:
+#                11% for profoundly deaf (n=32)
+# [Provenance]   P2
+# NOTE: 11% is better than 0% but still catastrophic. Some profoundly
+# deaf individuals have residual low-frequency hearing. Not a
+# reliable signal for this population.
+
+
+# =============================================================================
+# SECTION 3: ALCOHOL (BAC) INTERACTIONS
+# =============================================================================
+#
+# [Source]       Ball & Bruck [96], Thomas & Bruck [87] via Table 64.13
+# [L]            Australia
+# [N]            [ET] — own homes, EEG-verified stage 4 sleep
+# [P]            n=12 (Ball & Bruck, ages 18-25, self-reported deep
+#                sleepers) / n=32 (Thomas & Bruck, ages 18-26)
+# [Collection]   EEG; method of limits; 3 signals x 3 alcohol levels
+#                (each participant exposed to all combinations)
+# [Vintage]      post-1985
+# [Provenance]   P2
+#
+# KEY FINDING: Alcohol DELAYS awakening but does NOT PREVENT it at
+# adequate intensity. The effect is signal-dependent:
+#   - Low-frequency tones: NO degradation at 0.05 BAC
+#   - Voice signals: time-to-awaken approximately DOUBLES
+#   - Strobes: P(awaken) drops from 75% to 68%
+#   - Bed shakers: P(awaken) drops from 75% to 75% (no degradation
+#     in one study) or to 68% (pillow shaker in same study)
+#
+# DESIGN IMPLICATION: For occupancies where alcohol is expected
+# (hotels, residential, assembly with bar service), low-frequency
+# alarms are clearly superior. This is a code-relevant finding.
+# =============================================================================
+
+[[bac_effect]]
+bac            = 0.05
+effect         = "time_to_awaken_x2"
+# [Source]       Ball & Bruck [96]: female voice signal:
+#                  no alcohol:  161.75 ± 80.50 s
+#                  0.05 BAC:    336.00 ± 199.93 s
+#                  0.08 BAC:    330.17 ± 176.52 s
+#                Residential alarm (4000-5000 Hz):
+#                  no alcohol:  252.33 ± 140.66 s
+#                  0.05 BAC:    336.83 ± 119.59 s
+#                  0.08 BAC:    380.67 ± 153.91 s
+#                T-3 (500-2500 Hz):
+#                  no alcohol:  158.25 ± 90.63 s
+#                  0.05 BAC:    299.92 ± 146.56 s
+#                  0.08 BAC:    351.58 ± 195.38 s
+# [P]            n=12 (each participant exposed to 3 signals x 3 BAC levels)
+# [Provenance]   P2
+# NOTE: Doubling at 0.05 BAC for all signal types. Plateau above
+# 0.05 (0.08 is not much worse than 0.05) — the relationship is
+# not linear in BAC. Background noise was 50 dBA in this study.
+
+[[bac_effect]]
+bac            = 0.05
+signal_class   = "tone_low"
+effect         = "no_degradation"
+# [Source]       Thomas & Bruck [87]: 520 Hz T-3 at 0.05 BAC:
+#                100% awakening at <=75 dBA (n=32, ages 18-26)
+# [Provenance]   P2
+# NOTE: Low-frequency auditory signals are REMARKABLY alcohol-resistant.
+# This is a design-relevant finding: for hotels and residential
+# buildings where alcohol consumption is expected, low-frequency
+# alarms should be specified. The mechanism is thought to be that
+# low-frequency sounds are processed by different neural pathways
+# that are less affected by alcohol's sedative effects.
+
+[[bac_effect]]
+bac            = 0.05
+signal_class   = "strobe"
+effect         = "p_awaken_0.68"
+# [Source]       Thomas & Bruck [87]: strobe at 0.05 BAC:
+#                68% (vs 75% sober in the same study)
+# [Provenance]   P2
+
+[[bac_effect]]
+bac            = 0.05
+signal_class   = "bed_shaker"
+effect         = "p_awaken_0.75"
+# [Source]       Thomas & Bruck [87]: bed shaker at 0.05 BAC:
+#                75% (vs 75% sober — no degradation in this study)
+#                Pillow shaker at 0.05 BAC: 68%
+# [Provenance]   P2
+# NOTE: The bed shaker showed no alcohol degradation in this study,
+# while the pillow shaker did (68% vs 75%). The difference may be
+# due to the bed shaker's stronger vibration. Small n; treat the
+# no-degradation finding as tentative.
+
+
+# =============================================================================
+# SECTION 4: PREPARATION TIME AFTER AWAKENING
+# =============================================================================
+#
+# Once awake, occupants face preparation tasks before evacuating.
+# The MGM Grand data (Ch. 58, Table 58.1) provides the observational
+# anchor for what people actually do first:
+#
+#   First actions (554 hotel guests, real fire, 2 a.m.):
+#     Dressed:            16.8%
+#     Opened door:        15.9%
+#     Notified roommates: 11.6%
+#     Dressed partially:  10.1%
+#     Looked out window:   9.7%
+#     Got out of bed:      4.5%
+#     Left room:           4.3%
+#     Attempted to phone:  3.4%
+#     Went to exit:        2.5%
+#     (only ~8% initiated evacuation as their FIRST action)
+#
+#   WTC HEED data (Ch. 58, Table 58.5):
+#     Preparation tasks: 0.5-5 min
+#     Communicating with others: ~3 min
+#     Looking out window: 1-5 min
+#     Helping (by authorities): 4-10 min
+#
+#   Czech library drill task timing:
+#     Action tasks: 6.4 s mean duration
+#     Information tasks: 9.7 s mean duration
+#     Average total tasks before movement: 8.0 (alarm-alerted: 13.1;
+#     staff-alerted: 5.6)
+#
+# IMPLICATION: The MGM Grand first-action analysis shows that the
+# majority of sleeping occupants spend their first minutes on
+# SITUATION ASSESSMENT (opening door, looking out window, notifying
+# roommates) rather than immediate evacuation. This is the PADM's
+# information-seeking stage in action — and it is why preparation
+# takes minutes, not seconds.
+# =============================================================================
+
+[preparation]
+# Able-bodied adults (after successful arousal)
+able_bodied_median_s = 60
+able_bodied_range_s  = [30, 120]
+# [Source]       MGM Grand first-action analysis (dominant actions:
+#                dressing, door-opening, notifying); WTC HEED
+#                preparation 0.5-5 min.
+# [Provenance]   P2 — synthesis of incident data; median 60 s sits
+#                within both bounds. The impaired multipliers from
+#                profiles.toml scale this:
+#                  wheelchair: 2.4x -> 144 s
+#                  blind: 2.47x -> 148 s
+#                  cane/crutches/rollator: 1.0x -> 60 s [P3 — no data]
+
+# Children (after successful arousal)
+child_median_s   = 90
+child_range_s    = [30, 300]
+# [Source]       MGM Grand dressing actions (children require adult
+#                direction); Kholshevnikov seasonal data (children's
+#                clothing preparation can extend to 450 s in winter —
+#                the seasonal adder in premovement.toml applies ON
+#                TOP of this base for educational occupancies)
+# [Provenance]   P2
+
+
+# =============================================================================
+# SECTION 5: NON-AWAKENING POLICY
+# =============================================================================
+#
+# This is not a parameter — it is a POLICY. The model MUST surface
+# non-awakening as a distinct outcome class. The alternative
+# (silently converting to default awakening or infinite delay)
+# would be the moral equivalent of the v4.x fabricated verification
+# tables: hiding a life-safety outcome to make the output look better.
+# =============================================================================
+
+[non_awakening_policy]
+report_class   = "did_not_awaken"
+surface_count  = true
+never_convert_to_default = true
+never_silent   = true
+report_template = "N occupants did not awaken under the configured signal x population x intensity. This is a life-safety outcome requiring alarm-system redesign, not a modeling artifact."
+
+
+# =============================================================================
+# SECTION 6: VERIFICATION VALUES (CI testing)
+# =============================================================================
+#
+# Key assertions for the analytic test suite:
+#
+# 1. tone_high × children_5_10 @ 89 dBA: p_awaken = 0.67 [0.57, 0.78]
+# 2. voice_parent × children_6_12 @ 100 dBA: p_awaken = 1.00,
+#    time_to_awaken_median = 20 s
+# 3. tone_high × children_6_12 @ 100 dBA: p_awaken = 1.00,
+#    time_to_awaken_median = 180 s (the 9x paired comparison)
+# 4. tone_high × deaf @ >75 dBA: p_awaken = 0.0 (absolute zero)
+# 5. bed_shaker × deaf: p_awaken >= 0.93 (tactile works for deaf)
+# 6. strobe × hearing_impaired @ 420 cd: p_awaken = 0.68 (weakest class)
+# 7. BAC 0.05 × tone_low: no degradation (100% maintained)
+# 8. BAC 0.05 × voice: time_to_awaken approximately 2x
+#
+# BLANK-CELL POLICY: any (signal, population) combination not in the
+# matrix above returns "NO DATA" — the model does NOT interpolate
+# across populations and does NOT default to a generic value.
+# =============================================================================
+
+
+# =============================================================================
+# END OF sleeping.toml
+# =============================================================================

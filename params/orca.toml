@@ -1,0 +1,127 @@
+# =============================================================================
+# EVAC-SIM PARAMETER FILE: ORCA Collision Avoidance
+# =============================================================================
+#
+# PRIMARY SOURCE:
+#   van den Berg, J., Guy, S.J., Lin, M., Manocha, D. (2011).
+#   "Reciprocal n-Body Collision Avoidance." Robotics Research:
+#   The 14th International Symposium. Springer. pp. 3-19.
+#   Free: gamma.cs.unc.edu/ORCA
+#
+# PROVENANCE: P3 -> calibrate Phase 3 against V1 (fundamental diagram)
+# All values are engineering defaults pending calibration. None may
+# appear in compliance-labeled output until calibrated and frozen.
+#
+# RESEARCH VALIDATION:
+#   - ORCA provides sufficient conditions for collision-free motion
+#   - Up to 30x faster than CPU on GPU (100k+ agents at 60 FPS)
+#   - Better flow rates than RVO2's predecessor RVO
+#   - Official RVO2 library uses OpenMP for CPU parallelization
+#     and handles thousands of agents in milliseconds
+#
+# NOTE: RVO2 (the library) implements ORCA (the algorithm). The naming
+# is historical — "RVO2" is the successor to RVO, but the algorithm
+# it implements IS ORCA. v4.x's "RVO fallback for ORCA oscillation"
+# was a conceptual error (RVO2 IS ORCA). The actual remedies for ORCA
+# oscillation are: increase tau, add velocity damping, or use the
+# contact-force model at high density.
+# =============================================================================
+
+[meta]
+schema_version      = 1
+spec_version        = "1.1"
+file_purpose        = "ORCA local collision avoidance parameters"
+source_primary      = "van den Berg et al. 2011 (ORCA)"
+calibration_status  = "uncalibrated"
+
+
+[parameters]
+# Time horizon for agent-agent avoidance
+tau_agent_s          = 2.5
+# Anticipation horizon. Typical: 2-3 s for pedestrians.
+# Higher = more anticipatory but potentially more oscillation.
+# The freezing-robot problem: in dense mutually-blocking configurations,
+# reciprocal methods produce no motion (the mathematically correct
+# solution is for everyone to stop). Our impatience mechanism
+# (impatience.toml) breaks the freeze by maintaining goal pressure.
+# Calibrate against V1 (fundamental diagram at low-moderate density).
+
+# Time horizon for obstacle avoidance
+tau_obstacle_s       = 2.0
+# Slightly shorter than agent-agent; walls are predictable and
+# don't reciprocate.
+
+# Maximum neighbors considered per agent per frame
+max_neighbors        = 12
+# Caps query cost; ORCA degrades gracefully with capped neighbors.
+# At 100k agents: 12 neighbors x 100k = 1.2M LP solves per frame.
+# Well within GPU capability; tight on CPU (reducible to 10).
+
+# Hard cap on neighbor query radius
+neighbor_query_cap_m = 10.0
+# The query radius is computed per-agent:
+#   R = (v_i + v_j) * tau + r_i + r_j
+# For fast agents (v=1.5 m/s each, tau=2.5 s): R = 3.0*2.5 + 0.5 = 8.0 m.
+# For slow agents in dense crowds: R may be only 2-3 m.
+# The cap prevents pathological cases (e.g., sprint-speed agents
+# querying 20+ m radius, which would return hundreds of neighbors).
+
+
+[lp_failure]
+# ORCA's linear program can become infeasible at very high densities
+# (the constraint set becomes unsatisfiable). This is EXPECTED at jam
+# densities — it is not an error condition.
+policy               = "coast"
+# Coast = hold previous velocity. The contact model resolves the
+# resulting overlaps. This is the standard approach.
+counted_as_metric    = true
+# LP failure counts are reported as a simulation health metric.
+# High counts at LOW density would indicate a bug.
+# High counts at JAM density are physics (the constraint set is
+# genuinely unsatisfiable when everyone is overlapping).
+
+
+[wall_handling]
+method               = "static_halfplanes"
+# Walls and obstacles are represented as static ORCA half-planes
+# derived from the navmesh boundary segments. A coarse obstacle
+# grid provides precomputed wall normals for efficient lookup.
+
+
+[narrow_portal]
+# Grid-resolution guard: doors narrower than 3 grid cells (0.25 m each)
+# have systematically distorted flow due to discretization.
+min_modeled_width_m  = 0.8
+# The editor enforces this minimum. Doors below 0.8 m in the source
+# geometry are flagged and either widened or documented as approximate.
+# Ch. 59's door rule applies independently of this geometric guard.
+
+# Phase 4 validation case for narrow-portal flow:
+validation_case      = "phase4_narrow_portal"
+# Expected: specific flow 1.4-2.2 p/s/m at widths 0.8-1.6 m (V2a target).
+# Below 0.9 m: lane effects reduce flow non-linearly (qualitative only,
+# per Ch. 64 Table 64.19 Kretz data: specific flow drops from 2.2 at
+# 1.0 m to 1.4 at 1.6 m — wait, that's not right. Let me re-check.
+# Kretz data: CW1 0.4m -> 2.2 p/s/m; CW10 1.6m -> 1.4 p/s/m.
+# The SPECIFIC FLOW (per meter) is HIGHER at narrower widths because
+# fewer lanes means less inter-lane interference. The TOTAL flow is
+# lower. This is the lane-formation effect.
+# Our V2a target (1.4-2.2 p/s/m) spans exactly this width range.
+
+
+[livelock_detection]
+# In dense, mutually-blocking configurations, reciprocal avoidance can
+# produce livelock (agents oscillate without progress). Evacuation is
+# uni-directional by default, so head-on deadlocks are rare, but
+# merging flows and door approaches can produce local livelock.
+mean_speed_threshold_ms = 0.05
+duration_s              = 10.0
+action                  = "warning_event"
+# If mean speed in a congested cell drops below 0.05 m/s for 10 s,
+# emit a warning event (not an error — this can be real physics:
+# a fully jammed crowd at 4+ p/m2).
+
+
+# =============================================================================
+# END OF orca.toml
+# =============================================================================

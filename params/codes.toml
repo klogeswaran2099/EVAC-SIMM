@@ -1,0 +1,277 @@
+# =============================================================================
+# EVAC-SIM PARAMETER FILE: Building Codes (NFPA 101-2024, IBC-2021)
+# =============================================================================
+#
+# !!! ALL VALUES [P2-PENDING] — EXTRACTION NOT YET PERFORMED !!!
+#
+# The code books are PHYSICALLY IN HAND:
+#   - NFPA 101, 2024 edition (extraction checklist drafted)
+#   - IBC, 2021 edition (extraction checklist drafted)
+#
+# BUT THE TABLES HAVE NOT BEEN TRANSCRIBED. Until the Phase 2 extraction
+# is complete:
+#   1. Compliance output is BARRED from citation strings
+#   2. Every check result carries the banner:
+#      "Values pending primary-source verification"
+#   3. These provenance tags are P2-PENDING, NOT P2-VERIFIED
+#
+# CURRENT VALUES are secondary-source estimates that match the values
+# independently confirmed during the v4.3/v4.5 review cycle. They are
+# PROBABLY correct but MUST be verified against the code text before
+# any compliance-labeled output.
+#
+# v1.1 REVERSIONS from v4.5 (errors caught during review):
+#   - Business: reverted from 150 to 100 gross (NFPA value; the v4.5
+#     change to 150 was an IBC misattribution — IBC uses 150 gross,
+#     NFPA retains 100 gross)
+#   - Assembly standing: RESTORED as its own row at 5 net (v4.5 had
+#     replaced the standing category with the concentrated category)
+#
+# EXTRACTION CHECKLIST (to be executed in Phase 2):
+#
+#   NFPA 101 (2024):
+#     [ ] Table 7.3.1.2 — occupant load factors, ALL rows + footnotes
+#     [ ] Ch. 7 capacity provisions (search index: "Capacity of means
+#         of egress")
+#     [ ] Ch. 7 minimum width provisions
+#     [ ] §7.15 Occupant Evacuation Elevators (p. 101-96)
+#     [ ] §7.16 Emergency Stair Travel Devices (p. 101-98)
+#     [ ] §5.7 Safety Factors (p. 101-48 to 101-51)
+#     [ ] §6.1 Occupancy Classification (p. 101-51)
+#     [ ] Ch. 3 definitions (exit, exit access, exit discharge, area
+#         of refuge, occupant load, means of egress, travel distance)
+#     [ ] Occupancy chapters 12-15, 36-42 egress sections
+#
+#   IBC (2021):
+#     [ ] Table 1004.5 — occupant load factors, ALL rows + footnotes
+#     [ ] §1005.3.1 capacity factors WITH ALL EXCEPTIONS
+#     [ ] §1006 exit count provisions
+#     [ ] §1008.1.1 door clear width minimum
+#     [ ] §1011 stair widths (44/36-inch rules, handrail projections)
+#     [ ] §1012 ramps
+#     [ ] §1009 accessible means of egress
+#
+# COMPATIBILITY MARKER: when extraction_status changes to "COMPLETE",
+# the provenance linter will REQUIRE all tags to be P1. Any remaining
+# P2-pending tags will be CI errors.
+# =============================================================================
+
+[meta]
+schema_version    = 1
+spec_version      = "1.1"
+file_purpose      = "Building code compliance parameters"
+extraction_status = "PENDING"
+
+
+# =============================================================================
+# NFPA 101 (2024) — OCCUPANT LOAD FACTORS
+# =============================================================================
+#
+# [Source]       NFPA 101, Life Safety Code, 2024 edition
+# [Table]        7.3.1.2 (expected)
+# [Provenance]   P2-PENDING (extraction required)
+# =============================================================================
+
+[[nfpa_olf]]
+occupancy    = "assembly_standing"
+label        = "Assembly — Standing Space"
+ft2pp        = 5
+m2pp         = 0.46
+basis        = "net"
+# [Provenance] P2-pending
+
+[[nfpa_olf]]
+occupancy    = "assembly_concentrated"
+label        = "Assembly — Concentrated (chairs only)"
+ft2pp        = 7
+m2pp         = 0.65
+basis        = "net"
+# [Provenance] P2-pending
+
+[[nfpa_olf]]
+occupancy    = "assembly_tables"
+label        = "Assembly — Less Concentrated (tables and chairs)"
+ft2pp        = 15
+m2pp         = 1.40
+basis        = "net"
+# [Provenance] P2-pending
+
+[[nfpa_olf]]
+occupancy    = "business"
+label        = "Business"
+ft2pp        = 100
+m2pp         = 9.3
+basis        = "gross"
+# [Provenance] P2-pending
+# NOTE: IBC uses 150 gross — stored under ibc_olf ONLY.
+# The v4.5 change to 150 was a code misattribution. NFPA retains 100.
+
+[[nfpa_olf]]
+occupancy    = "educational"
+label        = "Educational"
+ft2pp        = 20
+m2pp         = 1.86
+basis        = "net"
+# [Provenance] P2-pending
+
+[[nfpa_olf]]
+occupancy    = "industrial"
+label        = "Industrial"
+ft2pp        = 100
+m2pp         = 9.3
+basis        = "gross"
+# [Provenance] P2-pending
+
+[[nfpa_olf]]
+occupancy    = "mercantile_street"
+label        = "Mercantile — Street Floor"
+ft2pp        = 30
+m2pp         = 2.8
+basis        = "gross"
+# [Provenance] P2-pending
+# NOTE: The street-floor distinction is a legacy NFPA provision.
+# IBC uses 60 gross uniformly — no street-floor distinction.
+
+[[nfpa_olf]]
+occupancy    = "mercantile_other"
+label        = "Mercantile — Other Floors"
+ft2pp        = 60
+m2pp         = 5.57
+basis        = "gross"
+# [Provenance] P2-pending
+
+
+# =============================================================================
+# IBC (2021) — OCCUPANT LOAD FACTORS
+# =============================================================================
+#
+# [Source]       IBC, 2021 edition
+# [Table]        1004.5 (expected)
+# [Provenance]   P2-PENDING
+# =============================================================================
+
+[[ibc_olf]]
+occupancy    = "business"
+label        = "Business"
+ft2pp        = 150
+m2pp         = 13.9
+basis        = "gross"
+# [Provenance] P2-pending (IBC 2021 Table 1004.5)
+# Stable since the 2015 edition.
+
+[[ibc_olf]]
+occupancy    = "assembly_standing"
+label        = "Assembly — Standing Space"
+ft2pp        = 5
+m2pp         = 0.46
+basis        = "net"
+# [Provenance] P2-pending
+
+[[ibc_olf]]
+occupancy    = "assembly_concentrated"
+label        = "Assembly — Concentrated (chairs only)"
+ft2pp        = 7
+m2pp         = 0.65
+basis        = "net"
+# [Provenance] P2-pending
+
+[[ibc_olf]]
+occupancy    = "assembly_tables"
+label        = "Assembly — Less Concentrated (tables and chairs)"
+ft2pp        = 15
+m2pp         = 1.40
+basis        = "net"
+# [Provenance] P2-pending
+
+[[ibc_olf]]
+occupancy    = "educational"
+label        = "Educational"
+ft2pp        = 20
+m2pp         = 1.86
+basis        = "net"
+# [Provenance] P2-pending
+
+[[ibc_olf]]
+occupancy    = "mercantile"
+label        = "Mercantile (all floors)"
+ft2pp        = 60
+m2pp         = 5.57
+basis        = "gross"
+# [Provenance] P2-pending
+# NOTE: IBC has no street-floor distinction for mercantile.
+
+[[ibc_olf]]
+occupancy    = "industrial"
+label        = "Industrial"
+ft2pp        = 100
+m2pp         = 9.3
+basis        = "gross"
+# [Provenance] P2-pending
+
+
+# =============================================================================
+# EGRESS CAPACITY FACTORS
+# =============================================================================
+#
+# Expected values (to verify against code text with ALL exceptions):
+#
+# IBC §1005.3.1 — the EXCEPTIONS are the critical detail:
+#   Doors: 0.2 in/person (unsprinklered)
+#          -> 0.15 in/person (sprinklered + voice alarm per §907.5.2.2)
+#   Stairs: 0.3 in/person (unsprinklered)
+#           -> 0.2 in/person (sprinklered + voice alarm)
+#
+#   EXCEPTION CONDITIONS (must verify — secondary sources garble these):
+#     - The sprinklered reduction requires BOTH automatic sprinklers
+#       AND a voice alarm/notification system per §907.5.2.2
+#     - Occupancy restrictions may apply (e.g., Group H may not qualify)
+#     - The stair reduction in some editions applies only above certain
+#       occupant loads or building heights
+#
+# NFPA 101 Ch. 7 capacity provisions:
+#   NFPA's capacity method differs from IBC's — different factors and
+#   different sprinkler provisions. Must be extracted independently.
+#
+# [Provenance] P2-PENDING — verify §1005.3.1 with ALL exceptions
+# =============================================================================
+
+[ibc_capacity]
+doors_in_per_person     = 0.2
+doors_in_per_person_spr = 0.15
+stairs_in_per_person    = 0.3
+stairs_in_per_person_spr = 0.2
+# [Provenance] P2-pending
+
+[nfpa_capacity]
+# Pending extraction from NFPA 101 Ch. 7
+# NFPA uses a different capacity methodology than IBC.
+
+
+# =============================================================================
+# EXIT COUNT PROVISIONS
+# =============================================================================
+
+[nfpa_exit_counts]
+# Pending extraction (Ch. 7 §7.4 + occupancy chapters)
+# Expected: minimum 2 exits for most occupancies above threshold loads
+
+[ibc_exit_counts]
+# Pending extraction (§1006 tables)
+# Expected: §1006.2.1 single-exit spaces by occupancy; stories tables
+
+
+# =============================================================================
+# COMPATIBILITY CHECKMARKER
+# =============================================================================
+# When extraction_status changes to "COMPLETE":
+#   - The provenance linter REQUIRES all tags to be P1
+#   - Any remaining P2-pending tags become CI errors
+#   - Compliance output may begin carrying citation strings
+# This is the mechanism that prevents "extraction complete" from being
+# claimed while values remain unverified.
+# =============================================================================
+
+
+# =============================================================================
+# END OF codes.toml
+# =============================================================================

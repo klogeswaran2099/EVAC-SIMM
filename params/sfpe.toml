@@ -1,0 +1,437 @@
+# =============================================================================
+# EVAC-SIM PARAMETER FILE: SFPE Hydraulic Model
+# =============================================================================
+#
+# PRIMARY SOURCE:
+#   Gwynne, S.M.V. & Rosenbaum, E.R. (2016). "Employing the Hydraulic Model
+#   in Assessing Emergency Movement." In: Hurley, M.J. (ed.), SFPE Handbook
+#   of Fire Protection Engineering, 5th Edition. Springer. pp. 2115-2152.
+#   DOI: 10.1007/978-1-4939-2565-0_59
+#
+# LINEAGE (chapter's own Acknowledgment, p. 2148):
+#   "This work includes substantial sections from the original chapter
+#   written by Harold 'Bud' Nelson in partnership with Hamish MacLennan
+#   and then Fred Mowrer."
+#   Original: Nelson & MacLennan (1996), SFPE Handbook 2nd Ed., pp. 3-286-3-295
+#   3rd Ed.:  Nelson & Mowrer (2002), pp. 3-367-3-380
+#   Current: Gwynne & Rosenbaum (2016), 5th Ed.
+#
+# EPISTEMIC STATUS:
+#   The hydraulic relations are "engineering representations" not empirical
+#   data (Ch. 64, p. 2471). The underlying pre-1985 datasets (Pauls, Fruin)
+#   were withdrawn at their authors' request from current editions (Ch. 64,
+#   p. 2444). The model retains them per Ch. 59's four-point defense (p. 2120):
+#   (1) broadly comparable, (2) core component of original derivation,
+#   (3) not proven invalid in peer-reviewed publication, (4) no equivalently
+#   comprehensive replacements available.
+#
+# UNITS: All values stored in SI. Imperial originals in comments where the
+# source used dual columns.
+# =============================================================================
+
+[meta]
+schema_version   = 1
+spec_version     = "1.1"
+file_purpose     = "SFPE hydraulic model constants and component tables"
+source_chapter   = "SFPE 5th Ed. Ch. 59 (Gwynne & Rosenbaum 2016)"
+source_pages     = "2115-2152"
+extraction_status = "COMPLETE"
+
+
+# =============================================================================
+# GLOBAL CONSTANTS (Equation 59.5)
+# =============================================================================
+# [Source]       Ch. 59, Eq. 59.5, p. 2124
+# [Results]      a = 2.86 ft2/person = 0.266 m2/person (both unit systems)
+# [Provenance]   P1 (SFPE 5th Ed., Ch. 59, Eq. 59.5, p. 2124)
+#
+# PIECEWISE SPEED LAW (source prose, p. 2124-2125):
+#   S = S_max            for D < 0.54 p/m2 (unimpeded movement)
+#   S = k(1 - a*D)       for 0.54 <= D <= 3.76 (linear regime)
+#   S = 0                for D > 3.76 (jam, until crowd disperses)
+#   Implementation: S = clamp(k*(1 - a*D), 0.0, S_max)
+#
+# Same 'a' applies to ALL component types (verified: no per-component 'a'
+# appears anywhere in Ch. 59 — this is the chapter's own assumption).
+# =============================================================================
+
+[constants]
+a_m2_per_person       = 0.266
+# Imperial: a = 2.86 for speed in ft/min and density in persons/ft2
+
+density_unimpeded_pm2 = 0.54
+# "less than approximately 0.05 persons/ft2" (p. 2124)
+
+density_jam_pm2       = 3.76
+# "exceeds about 0.35 persons/ft2 (3.8 persons/m2)" (p. 2124)
+# Stated as both 3.8 (prose) and 3.76 (= 1/a exactly) (Fig. 59.7, p. 2125:
+# "a maximum population density of 3.76 persons/m2 is assumed").
+# We use 3.76 = 1/0.266 (the mathematically exact zero-speed point).
+
+density_max_flow_pm2  = 1.88
+# "0.175 persons/ft2 (1.9 persons/m2)" (p. 2125) = 1/(2a) exactly.
+# Maximum specific flow occurs at this density.
+
+
+# =============================================================================
+# DESIGN GUIDANCE DENSITY THRESHOLDS
+# =============================================================================
+# [Source]       Ch. 59, prose p. 2125
+# [Provenance]   P1 (SFPE 5th Ed., Ch. 59, p. 2125)
+# =============================================================================
+
+[design_guidance]
+density_design_max_pm2 = 1.9
+# "should not be assumed in an engineering design" beyond this.
+# "This density produces the maximum achievable flow rate; beyond this
+#  density, the flow rate falls rapidly."
+
+density_crush_warn_pm2 = 4.0
+# "If the population density increases significantly beyond 0.37
+#  persons/ft2 (4 persons/m2), then crush conditions might develop."
+# Anchors the Steering Mode crowd-pressure metric warning.
+
+nfpa_heaviest_occupant_load_pm2 = 1.54
+# Context: NFPA 101's heaviest occupant-load suggestion (0.142 p/ft2).
+# The design max of 1.9 exceeds this, so it "should therefore be adequate
+# for all occupancy types."
+
+
+# =============================================================================
+# BOUNDARY LAYER WIDTHS (Table 59.1, p. 2124)
+# =============================================================================
+# [Source]       Ch. 59, Table 59.1, p. 2124
+# [Provenance]   P1 (SFPE 5th Ed., Ch. 59, Table 59.1, p. 2124)
+#
+# DEFINITION: W_e = clear width - sum of boundary layers.
+# "This clearance is needed to accommodate lateral body sway and assure
+#  balance." (p. 2121)
+#
+# CLEAR WIDTH MEASUREMENT (p. 2121-2123):
+#   1. Wall to wall in corridors or hallways
+#   2. Width of the treads in stairways
+#   3. Actual passage width of a door in its open position
+#   4. Space between the seats along the aisles of assembly arrangement
+#   5. Space between the most intruding portions of the seats (unoccupied)
+#
+# HANDRAIL RULE (p. 2123):
+#   "The intrusion of handrails is considered by comparing the effective
+#   width without the handrails and the effective width using a clear width
+#   from the centerline of the handrail. The smaller of the two effective
+#   widths then applies."
+#   "only handrails that protrude more than 2.5 in. need be considered"
+#   "Minor midbody height or lower intrusions such as panic hardware are
+#   treated in the same manner as handrails."
+# =============================================================================
+
+[[boundary_layer]]
+id     = "stairway_wall"
+label  = "Stairways - wall or side of tread"
+inches = 6
+meters = 0.15
+
+[[boundary_layer]]
+id     = "handrail"
+label  = "Railings, handrails"
+inches = 3.5
+meters = 0.09
+note   = "Use only if it results in a lesser effective width. Only protrusions > 2.5 in (63.5 mm) need consideration."
+
+[[boundary_layer]]
+id     = "seating"
+label  = "Theater chairs, stadium benches"
+inches = 0
+meters = 0.0
+
+[[boundary_layer]]
+id     = "corridor_wall"
+label  = "Corridor, ramp walls"
+inches = 8
+meters = 0.20
+
+[[boundary_layer]]
+id     = "obstacle"
+label  = "Obstacles"
+inches = 4
+meters = 0.10
+
+[[boundary_layer]]
+id     = "concourse"
+label  = "Wide concourses, passageways"
+inches = 18
+meters = 0.46
+# OCR CAUTION: Source line reads "Wide concourses, passageways <18 46"
+# with possible scan artifact on "<" character. Value taken as 18 in / 46 cm.
+# PHOTO VERIFICATION PENDING (Appendix C quarantine).
+# Impact if wrong: a 4 m concourse loses 0.92 m of effective width at 46 cm;
+# at 18 cm it would lose only 0.36 m. Material — verify before compliance use.
+
+[[boundary_layer]]
+id     = "door"
+label  = "Door, archways"
+inches = 6
+meters = 0.15
+# v1.0->v1.1 CHANGE: Was 0.0 (full clear width). NON-CONSERVATIVE ERROR
+# caught by Table 59.1 extraction. Impact: 0.91 m door capacity drops from
+# 1.18 to 0.79 p/s (-33%); 1.12 m door from 1.46 to 1.07 p/s (-27%).
+
+
+# =============================================================================
+# SPEED CONSTANTS, MAX SPEEDS, MAX SPECIFIC FLOW
+# (Tables 59.2, 59.4, 59.5; pages 2125-2127)
+# =============================================================================
+# [Source]       Ch. 59, Tables 59.2, 59.4, 59.5
+# [Provenance]   P1 (SFPE 5th Ed., Ch. 59, Tables 59.2/59.4/59.5)
+#
+# CROSS-VALIDATION (loader-enforced):
+#   Fs,max == k2 / (4 * a) within 0.02 (rounding tolerance)
+#   Stair k2 == 1.08 * sqrt((tread_mm * 7) / (riser_mm * 11)) within 0.02
+#
+# STAIR INTERPOLATION (p. 2126): k = 1.08*sqrt(tread*7/(riser*11))
+# Valid only within: riser 165-190.5 mm, tread 254-330 mm.
+# "There is not sufficient data to appraise the likelihood that this
+#  relationship holds outside this range." (p. 2126)
+#
+# RAMP CLASSIFICATION: Ramps are classified WITH corridors at k = 1.40.
+# v1.0->v1.1 CHANGE: Was k=1.10 for ramps — unsourced. Corrected.
+# =============================================================================
+
+[[component]]
+id            = "corridor"
+label         = "Corridor, aisle, ramp, doorway"
+k1_ftmin      = 275
+k2_ms         = 1.40
+smax_ftmin    = 235
+smax_ms       = 1.19
+fsmax_pmin_ft = 24.0
+fsmax_ps_pm   = 1.3
+# Loader check: 1.40 / (4 * 0.266) = 1.3154 -> rounds to 1.3 (source: 1.3) OK
+
+[[component]]
+id            = "stair_75_10"
+label         = "Stair, 7.5/10 in (190.5/254 mm)"
+riser_mm      = 190.5
+tread_mm      = 254.0
+k1_ftmin      = 196
+k2_ms         = 1.00
+smax_ftmin    = 167
+smax_ms       = 0.85
+fsmax_pmin_ft = 17.1
+fsmax_ps_pm   = 0.94
+# Loader: 1.00 / 1.064 = 0.9398 -> 0.94 OK
+# Geometry: 1.08*sqrt(254*7/(190.5*11)) = 1.08*0.921 = 0.995 = 1.00 OK
+
+[[component]]
+id            = "stair_70_11"
+label         = "Stair, 7/11 in (178/279 mm)"
+riser_mm      = 178.0
+tread_mm      = 279.0
+k1_ftmin      = 212
+k2_ms         = 1.08
+smax_ftmin    = 187
+smax_ms       = 0.95
+fsmax_pmin_ft = 18.5
+fsmax_ps_pm   = 1.01
+# Loader: 1.08 / 1.064 = 1.0150 -> 1.01 (source: 1.01) OK
+# Geometry: 1.08*sqrt(279*7/(178*11)) = 1.08*0.998 = 1.078 = 1.08 OK
+# Note: the 7/11 stair is the US code-standard geometry.
+
+[[component]]
+id            = "stair_65_12"
+label         = "Stair, 6.5/12 in (165/305 mm)"
+riser_mm      = 165.0
+tread_mm      = 305.0
+k1_ftmin      = 229
+k2_ms         = 1.16
+smax_ftmin    = 196
+smax_ms       = 1.00
+fsmax_pmin_ft = 20.0
+fsmax_ps_pm   = 1.09
+# Loader: 1.16 / 1.064 = 1.0902 -> 1.09 OK
+# Geometry: 1.08*sqrt(305*7/(165*11)) = 1.08*1.084 = 1.171 = 1.16 (OK)
+
+[[component]]
+id            = "stair_65_13"
+label         = "Stair, 6.5/13 in (165/330 mm)"
+riser_mm      = 165.0
+tread_mm      = 330.0
+k1_ftmin      = 242
+k2_ms         = 1.23
+smax_ftmin    = 207
+smax_ms       = 1.05
+fsmax_pmin_ft = 21.2
+fsmax_ps_pm   = 1.16
+# Loader: 1.23 / 1.064 = 1.1556 -> 1.16 OK
+# Geometry: 1.08*sqrt(330*7/(165*11)) = 1.08*1.128 = 1.218 = 1.23 (OK)
+
+[stair_interpolation]
+reference_k2_ms      = 1.08
+reference_riser_mm   = 178.0
+reference_tread_mm   = 279.0
+riser_valid_range_mm = [165.0, 190.5]
+tread_valid_range_mm = [254.0, 330.0]
+# Loader WARNS (not errors) on geometries outside these ranges.
+
+
+# =============================================================================
+# VERTICAL RISE TO LINE-OF-TRAVEL CONVERSION (Table 59.3, p. 2126)
+# =============================================================================
+# [Source]       Ch. 59, Table 59.3, p. 2126
+# [Provenance]   P1 (SFPE 5th Ed., Ch. 59, Table 59.3, p. 2126)
+#
+# LANDING RULE (p. 2126): "The travel on landings must be added to the values
+# derived from Table 59.3. To be conservative, it should be assumed that the
+# population does not increase velocity when traversing a landing between
+# stairs but continues on at the same reduced rate associated with stair
+# movement."
+# -> Landings are traversed at STAIR speed, not level speed.
+#
+# LOADER VALIDATION: each factor ~= sqrt(r^2+t^2)/r within 0.03.
+# The 6.5/12 row computes 2.10 vs table 2.08 — source rounding; table
+# value is authoritative.
+# =============================================================================
+
+[[conversion]]
+stair_id = "stair_75_10"
+factor   = 1.66
+# sqrt(7.5^2+10^2)/7.5 = 12.5/7.5 = 1.667 = 1.66 OK
+
+[[conversion]]
+stair_id = "stair_70_11"
+factor   = 1.85
+# sqrt(7^2+11^2)/7 = 13.04/7 = 1.863 = 1.85 OK
+
+[[conversion]]
+stair_id = "stair_65_12"
+factor   = 2.08
+# sqrt(6.5^2+12^2)/6.5 = 13.65/6.5 = 2.10 vs table 2.08 (source rounding)
+
+[[conversion]]
+stair_id = "stair_65_13"
+factor   = 2.22
+# sqrt(6.5^2+13^2)/6.5 = 14.53/6.5 = 2.236 = 2.22 OK
+
+
+# =============================================================================
+# DOOR MECHANISM RULE (prose, pp. 2126-2127)
+# =============================================================================
+# [Source]       Ch. 59, pp. 2126-2127
+# [Provenance]   P1 (SFPE 5th Ed., Ch. 59, pp. 2126-2127)
+# ORIGIN FLAG: ultimate source is H. Nelson, personal communication (2007)
+# — Ch. 59 ref [3]. Handbook-quoted but expert-judgment in origin.
+#
+# RULE: For doors not mechanically held open:
+#   Capacity = min(width-based Fs,max * We, 50 p/min/leaf)
+#
+# Fruin's 40 p/min discounted (slow-moving occupants, p. 2127).
+#
+# DATA AGE CAVEAT (p. 2127): "The data used to support the flow rate
+# through doors are several decades old and may not accurately reflect
+# the movement and shape characteristics of current populations; for
+# example, the impact that the increasing levels of obesity in some parts
+# of the world might have on the capacity of egress routes and on
+# movement rates." -> Surfaced in Theory Manual + report footnotes.
+#
+# WIDTH-LINEARITY CHALLENGE: Gwynne SMV et al. (2009). "Questioning the
+# linear relationship between doorway width and achievable flow rate."
+# Fire Safety Journal 44: 80-87. Ch. 64 ref [163]. Stage-9 warning fires
+# on narrow non-held-open leaves.
+# =============================================================================
+
+[door_rule]
+max_flow_per_leaf_pmin  = 50
+applies_when            = "held_open == false"
+discounted_fruin_40     = true
+data_age_caveat         = true
+width_linearity_caveat  = true
+
+
+# =============================================================================
+# TRANSITION AND MERGING RULES (rules 1-6, pp. 2128-2129)
+# =============================================================================
+# [Source]       Ch. 59, rules 1-6 + Eqs. 59.12-59.14, pp. 2128-2129
+# [Provenance]   P1 (SFPE 5th Ed., Ch. 59, pp. 2128-2129)
+#
+# Rule 2: "The smaller of the D values should be employed; that is, less
+#  than or equal to Dmax." (Concurrence: Nelson & MacLennan [26],
+#  Predtechenskii & Milinskii [7], and Milke [40]).
+#
+# Rule 6: "For conservative calculations, assume that the route of interest
+#  is dominated by the other route(s)."
+# =============================================================================
+
+[transitions]
+root_selection       = "smaller"
+default_merge_policy = "dominated"
+# Scenario override: floor_priority | stair_priority | proportional
+
+transition_example_roots    = [1.03, 2.72]
+transition_example_selected = 1.03
+# Verification (Example 1, p. 2130): corridor quadratic
+# 0.266D^2 - D + 0.744 = 0 -> roots 1.03 and 2.72; take 1.03.
+
+
+# =============================================================================
+# PURSER TWO-SCENARIO METHOD (Eqs. 59.15-59.16, p. 2141)
+# =============================================================================
+# [Source]       Ch. 59, pp. 2139-2141, attributed to Purser [1, 47]
+# [Provenance]   P1 (SFPE 5th Ed., Ch. 59, pp. 2139-2141)
+#
+#   Scenario 1 (congestion-dominated): t_esc = tp_e1 + t_trav + t_flow
+#   Scenario 2 (response-dominated):   t_esc = tp_e1 + tp_e99 + t_trav
+#   RSET = max(S1, S2)
+#
+#   tp_e1  = 1st percentile; fallback = MEAN (conservative for S1 only)
+#   tp_e99 = 99th percentile; fallback = 4-5x MEAN
+#            ("the 99th percentile can be reasonably approximated by a value
+#             of four to five times the mean" — Purser PC 2007)
+#   Distribution: "usually form a log-normal distribution"
+#   S2 uses unimpeded speeds and MAXIMUM travel distance
+# =============================================================================
+
+[purser_method]
+tp_e99_multiplier_min = 4.0
+tp_e99_multiplier_max = 5.0
+tp_e1_fallback        = "mean"
+distribution          = "lognormal"
+scenario2_speed_basis    = "unimpeded"
+scenario2_distance_basis = "maximum"
+
+
+# =============================================================================
+# SAFETY FACTOR FRAMEWORK (Eqs. 59.17-59.21, pp. 2142-2143)
+# =============================================================================
+# [Source]       Ch. 59, "Addressing Modeling Error," pp. 2142-2143
+# [Provenance]   P1 (SFPE 5th Ed., Ch. 59, pp. 2142-2143)
+#
+#   Eq. 59.17: te_act = te_mod * epsilon, where epsilon > 1
+#
+#   Eq. 59.18 (movement only):     ASET - [td + ta + tp-e + e'*te_mod]
+#   Eq. 59.19 (behavioral, DEFAULT): ASET - [td + ta + e'*(tp-e + te_mod)]
+#   Eq. 59.20 (entire RSET):       ASET - e'*(td + ta + tp-e + te_mod)
+#   Eq. 59.21 (split factors):     ASET - [e'1*(td+ta) + e'2*(tp-e+te_mod)]
+#
+# THE HANDBOOK DOES NOT SPECIFY NUMERIC e' VALUES.
+# Our approach: validation-derived e'2; manufacturer-data e'1; both documented
+# judgment. Signature output: CRITICAL SAFETY FACTOR (the e' at which
+# ASET - RSET = 0).
+#
+# v1.0->v1.1 CHANGE: v4.x capacity de-rates (door 85%, stair 80%, corridor
+# 85%) are REMOVED. Unsourced, mechanism-confused, double-counting.
+# =============================================================================
+
+[safety_factor]
+error_model                = "multiplicative"
+error_always_greater_than_one = true
+default_equation           = "eq_59_19"
+available_equations        = ["eq_59_18", "eq_59_19", "eq_59_20", "eq_59_21"]
+eq_59_20_source            = "Tubbs & Meacham (2007), Egress Design Solutions"
+critical_safety_factor     = true
+sweep_values               = [1.0, 1.5, 2.0]
+removed_v4x_derates        = ["door_85pct", "stair_80pct", "corridor_85pct"]
+removed_reason             = "Unsourced, mechanism-confused, double-counting"
+
+
+# =============================================================================
+# END OF sfpe.toml
+# =============================================================================

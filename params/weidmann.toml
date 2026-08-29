@@ -1,0 +1,82 @@
+# =============================================================================
+# EVAC-SIM PARAMETER FILE: Weidmann/Kladek Density-Speed Relation
+# =============================================================================
+#
+# PRIMARY SOURCE:
+#   Weidmann, U. (1993). "Transporttechnik der Fussgaenger."
+#   Technical report, Schriftenreihe des IVT Nr. 90, ETH Zuerich.
+#   In German. Free PDF: ped-net.org / ETH Research Collection.
+#
+# PARAMETERS AS COMPILED IN:
+#   SFPE Handbook 5th Ed., Ch. 64, Fig. 64.6 (Daamen's comparison) and
+#   Travel Phase discussion.
+#
+# FORMULA (Kladek form, fitted by Weidmann to 25 studies):
+#   v(D) = v0 * [1 - exp(-beta * (1/D - 1/D_max))]
+#
+# v4.5 ERROR (REJECTED): The v4.5 spec used v = v0*exp(-(D/D_max)^2) —
+# a Gaussian form. At D = D_max it gives v = v0/e ~= 0.37*v0 != 0.
+# A fundamental diagram that never reaches zero at jam is physically broken.
+# =============================================================================
+
+[meta]
+schema_version   = 1
+spec_version     = "1.1"
+file_purpose     = "Steering Mode density-speed relation (Weidmann/Kladek)"
+source_primary   = "Weidmann 1993, ETH Zurich report"
+extraction_status = "COMPLETE"
+
+[relation]
+# [Source]       Weidmann (1993); cross-referenced in SFPE Ch. 64
+# [L]            Switzerland/Germany (25 predominantly European studies)
+# [N]            [C] circulation (commuter/observational)
+# [P]            Aggregate of thousands of observations
+# [Collection]   Various (video, observer)
+# [Vintage]      Mixed (pre- and post-1985)
+# [Results]      v0 = 1.34 m/s, beta = 1.913 m^-1, D_max = 5.4 p/m2
+# [Provenance]   P1 (Weidmann 1993, as compiled in SFPE Ch. 64)
+
+v0_ref_ms = 1.34
+# Population-level reference. Per-agent v0 comes from profiles.toml and
+# REPLACES this value for individuals.
+
+beta_per_m = 1.913
+
+density_jam_pm2 = 5.4
+# Empirical jam (bodies deform).
+# NOT the SFPE hydraulic jam (3.76) and NOT the packing limit (radius-dependent).
+# See the three-density hierarchy in profiles.toml.
+
+# Verification values (computed from the formula):
+#   D=0.5:  v = 1.34 * (1 - exp(-1.913*(2.0-0.185))) = 1.30 m/s
+#   D=1.0:  v = 1.34 * (1 - exp(-1.913*(1.0-0.185))) = 1.06 m/s
+#   D=2.0:  v = 1.34 * (1 - exp(-1.913*(0.5-0.185)))  = 0.61 m/s
+#   D=3.0:  v = 1.34 * (1 - exp(-1.913*(0.333-0.185))) = 0.33 m/s
+#   D=4.0:  v = 1.34 * (1 - exp(-1.913*(0.25-0.185)))  = 0.16 m/s
+#   D=5.0:  v = 1.34 * (1 - exp(-1.913*(0.2-0.185)))   = 0.04 m/s
+#   D=5.4:  v = 1.34 * (1 - exp(-1.913*(0.185-0.185))) = 0 m/s (exact)
+
+[domain]
+# [Source]       SFPE Ch. 64, Fig. 64.7 discussion, p. 2474-2475
+# [Provenance]   P1
+
+valid_min_pm2         = 0.1    # V1 validation lower bound
+valid_max_pm2         = 5.4    # jam density (formula valid to zero)
+well_supported_max_pm2 = 4.0   # "narrow beyond 4 persons/m2" — Stage-9 note
+# V1 target: speed vs density within +-15% at >=90% of bins; R^2 >= 0.90;
+# fit range D in [0.1, 3.0] p/m2 (within the well-supported envelope)
+
+[cultural_note]
+# [Source]       SFPE Ch. 64, Table 64.15 (Yeo & He Singapore: v=1.29-0.11rho);
+#                Fig. 64.7 discussion; Sources of Data section
+# [Provenance]   P2
+
+default_bias         = "European"
+documented_deviation = "Asian studies: higher jam densities, shallower slopes"
+configurable         = true
+override_feature     = "post-1.0"
+
+
+# =============================================================================
+# END OF weidmann.toml
+# =============================================================================

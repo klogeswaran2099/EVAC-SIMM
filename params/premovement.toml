@@ -1,0 +1,737 @@
+# =============================================================================
+# EVAC-SIM PARAMETER FILE: Pre-Evacuation (Awake Populations)
+# =============================================================================
+#
+# PRIMARY SOURCES:
+#   SFPE 5th Ed. Ch. 64, Table 64.4 (delay times from real fires and
+#   evacuation exercises, compiled by Fahy & Proulx [37]), Tables 64.5
+#   (business), 64.6 (residential), 64.7 (mercantile), 64.8 (industrial),
+#   64.9 (educational), 64.10 (health care), 64.11 (assembly),
+#   64.12 (transport)
+#
+# DISTRIBUTION FORM: Lognormal (median, sigma_ln).
+#   [P1 basis, Ch. 59 p. 2141: "The pre-evacuation times usually form a
+#    log-normal distribution."]
+#
+# ALARM QUALITY AXIS:
+#   "functioning"  — good alarm performance, drill-grade data
+#                    (Tables 64.5-64.12, predominantly [UE])
+#   "degraded"     — poor alarm performance rows within those tables
+#   "absent"       — no alarm notification; incident-grade data
+#                    (Table 64.4, [I] real fires)
+#
+# v1.0->v1.1 CHANGE: The v1.0 single "adult lognormal median=60s" is
+# REPLACED by the full occupancy × alarm-quality model. The single
+# distribution was a drill-condition number presented as universal;
+# real-incident medians run minutes to hours. The extreme tails are the
+# normalcy-bias footprint (Ch. 58 behavioral fact #1) — a feature of
+# real behavior, not noise.
+#
+# CUE FACTORS are applied multiplicatively to the base distribution's
+# median. Each is annotated by PADM sub-phase (Ch. 58): voice signals
+# compress RECOGNITION (interpretation of the cue); task structure
+# extends RESPONSE (preparatory actions). v1.0 applies to the lumped
+# distribution (data is lumped — Ch. 64's own presentation convention).
+# =============================================================================
+
+[meta]
+schema_version   = 1
+spec_version     = "1.1"
+file_purpose     = "Awake pre-evacuation distributions by occupancy and alarm quality"
+source_primary   = "SFPE 5th Ed. Ch. 64, Tables 64.4-64.12"
+extraction_date  = "2026-08-28"
+extraction_status = "COMPLETE"
+
+
+# =============================================================================
+# SECTION 1: OCCUPANCY-SPECIFIC DISTRIBUTIONS
+# =============================================================================
+#
+# Each occupancy carries up to three alarm-quality distributions.
+# Median and sigma_ln parameterize a lognormal sampled per agent.
+#
+# PROVENANCE for all occupancy tables: P2 (handbook-tabulated
+# multi-study compilations). Individual study attributions per entry.
+# =============================================================================
+
+
+# -----------------------------------------------------------------------------
+# BUSINESS / OFFICE (Table 64.5)
+# -----------------------------------------------------------------------------
+#
+# [Source]       Table 64.5: Gwynne et al. [47], Sharma et al. [48],
+#                Christoffersen & Söderlind [49], Proulx & Bénichou [51],
+#                Purser [52], Peacock et al. [53], Gwynne [43,44],
+#                Purser & Bensilum [26,54], Fahy & Proulx [55],
+#                Brennan [56], Proulx & Fahy [57,58]
+# [L]            USA, UK, Canada, Denmark, Australia
+# [N]            Mix of [UE] (drills) and [I] (real incidents)
+# [P]            12-1191 per study
+# [Collection]   Video, observer, survey
+# [Vintage]      Mixed (pre- and post-2001 studies)
+# [Provenance]   P2 (SFPE 5th Ed., Ch. 64, Table 64.5)
+# -----------------------------------------------------------------------------
+
+[[occupancy]]
+id    = "business"
+label = "Business / Office"
+
+[[occupancy.distribution]]
+alarm_quality = "functioning"
+median_s      = 90
+sigma_ln      = 0.5
+# Synthesis basis:
+#   Gwynne et al. [47]: tone alarm, general: 150 s [5-173] (n=150, [UE])
+#   Christoffersen & Söderlind [49]: PV voice: 70 s [12-105] (n=70, [UE])
+#   Purser [52]: voice alarm: 46 s [32-57] (n=12, [UE])
+#   Peacock et al. [53]: NIST buildings 6-18 floors: 89-220 s (n=134-483, [UE])
+#   Purser & Bensilum [26,54]: tone alert: 46.3 s [32-56] (n=7, [UE])
+#   Sharma et al. [48]: 28 s [10-55] (n=19, [UE], small building)
+#   Gwynne [43,44]: partial-evac snow: 141 s [40-426] (n=72, [UE])
+#   Proulx & Fahy [57,58]: 36 s and 63 s (n=180/500, [UE])
+#
+#   Median 90 s = central across the tone-dominant studies. Voice-alarm
+#   rows support the voice cue-factor multiplier below (voice achieves
+#   46-70 s vs tone's 150 s — approximately half).
+#
+#   Note the Peacock firefighter-entry effect: same buildings,
+#   UE1 (no FF entered): 89-220 s; UE2 (FF entered): 188 s.
+#   The 2x penalty for counterflow is documented as a limitation of
+#   our counterflow exclusion (spec §13.4).
+
+[[occupancy.distribution]]
+alarm_quality = "degraded"
+median_s      = 200
+sigma_ln      = 0.7
+# Synthesis basis:
+#   Proulx & Bénichou [51]: bell alert, 350 workers/floor: 329 s (n=1191, [UE])
+#   Gwynne [43,44]: partial-evac, snow, T3: 102 s [7-330] (n=348, [UE])
+#   Degraded = tone alarm with poor acoustics, high occupant density,
+#   or adverse conditions. The 329 s value represents a bell-only alarm
+#   in a densely-populated office.
+
+[[occupancy.distribution]]
+alarm_quality = "absent"
+median_s      = 900
+sigma_ln      = 0.9
+# [Source]       Table 64.4 — REAL INCIDENTS with no alarm notification:
+#   Fahy & Proulx [55]: WTC '93 Tower 1 (closer to blast): median 5 min
+#   [0-245], mean 11.3 min (n=85, [I], survey)
+#   Fahy & Proulx [55]: WTC '93 Tower 2 (farther from blast): median 10 min
+#   [0-185], mean 28.4 min (n=46, [I], survey)
+#   Fahy & Proulx [55]: WTC '93 overall: means 534 s and 2394 s
+#   [range 120-14414 s] (n=229/163, [I], survey)
+#   Brennan [56]: real fire, 14 floors, smoke: 60-300+ s (n=36, [I])
+#
+#   Median 900 s (15 min) sits between the WTC Tower 1 (5 min) and
+#   Tower 2 (10 min) medians. The sigma_ln of 0.9 produces a very wide
+#   distribution — the real-fire tail extends to 4 hours (14414 s).
+#   This IS the normalcy-bias footprint. [I] questionnaire-derived
+#   data; survivorship bias documented (Ch. 58: those who perished
+#   cannot be interviewed).
+
+
+# -----------------------------------------------------------------------------
+# RESIDENTIAL — AWAKE OCCUPANTS (Table 64.6)
+# -----------------------------------------------------------------------------
+#
+# [Source]       Table 64.6: Gwynne [43,44], Shields et al. [59],
+#                Brennan [56], Proulx [60,61], Proulx & Fahy [57]
+# [L]            USA, UK, Canada
+# [N]            Mix of [UE], [AE], [I]
+# [P]            10-500 per study
+# [Provenance]   P2
+# -----------------------------------------------------------------------------
+
+[[occupancy]]
+id    = "residential"
+label = "Residential (Awake Occupants)"
+
+[[occupancy.distribution]]
+alarm_quality = "functioning"
+median_s      = 200
+sigma_ln      = 0.7
+# Synthesis basis:
+#   Gwynne [43,44]: university residences, evening: 39-61 s (n=33/40, [UE])
+#   Shields et al. [59]: care home, 2 staff, mental impairments:
+#   43.8 s median 17 s (n=10, [UE])
+#   Proulx [60,61]: apartment, one-stage alarm: 168-319 s (n=180-500, [UE])
+#   Proulx [60,61]: apartment, two-stage alarm (alert then voice):
+#   150 s first stage (n=42, [AE])
+#
+#   Median 200 s reflects the apartment-building range (Proulx dominates
+#   by sample size — n=180-500). The university/care-home values (39-61 s)
+#   reflect populations that are either younger or staff-supported.
+#   The difference is captured by the trained/staff cue factors.
+
+[[occupancy.distribution]]
+alarm_quality = "degraded"
+median_s      = 450
+sigma_ln      = 0.8
+# Synthesis basis:
+#   Proulx [60,61]: apartment, poor alarm performance: means 502-582 s
+#   (n=55-77, [UE]) — these are apartment buildings where the alarm
+#   was present but inadequate (volume, zoning, audibility)
+
+[[occupancy.distribution]]
+alarm_quality = "absent"
+median_s      = 3000
+sigma_ln      = 1.2
+# [Source]       Table 64.4 — REAL INCIDENTS:
+#   Forest Laneway fire (219 occupants): median 3.1 HOURS, max 12 HOURS
+#   (n=219, [I], questionnaire)
+#   High-rise apartment fire, alarm functioned, fewer than half evacuated:
+#   median 8 min, 3rd quartile >20 min (n=27, [I])
+#
+#   Median 3000 s (50 min) is deliberately below the Forest Laneway
+#   3.1-hour median because Forest Laneway is an extreme case (the
+#   fire was on a lower floor; smoke migration through the building
+#   created prolonged non-egress conditions for upper-floor residents).
+#   For a general "absent alarm" residential scenario, a 50-min median
+#   with sigma_ln 1.2 (99th percentile ~4.5 hours) spans the credible
+#   range without being exclusively anchored on the single worst case.
+#   For sensitivity analysis targeting the Forest Laneway conditions,
+#   the user can adjust the median upward.
+
+
+# -----------------------------------------------------------------------------
+# MERCANTILE (Table 64.7)
+# -----------------------------------------------------------------------------
+#
+# [Source]       Table 64.7: Nilsson & Frantzich [62], Samochine et al. [63],
+#                Frantzich [64], Shields & Boyce [65],
+#                Purser & Bensilum [10,26,54]
+# [L]            Sweden, UK
+# [N]            [UE] predominantly
+# [P]            4-616 per study
+# [Provenance]   P2
+# -----------------------------------------------------------------------------
+
+[[occupancy]]
+id    = "mercantile"
+label = "Mercantile / Retail"
+
+[[occupancy.distribution]]
+alarm_quality = "functioning"
+median_s      = 35
+sigma_ln      = 0.5
+# Synthesis basis:
+#   Nilsson & Frantzich [62]: IKEA, voice male: 36-55 s (n=5-9, [UE])
+#   Nilsson & Frantzich [62]: IKEA, voice synthetic: 39-51 s (n=4-16, [UE])
+#   Samochine et al. [63]: staff initiation of "positive evacuation
+#   activities": 18 s [2-57] (n=102, [UE])
+#   Frantzich [64]: warehouse: 26-30 s (n varies, [UE])
+#   Frantzich [64]: restaurant: 50-62 s (n varies, [UE])
+#   Frantzich [64]: cash desk: 31-83 s (n varies, [UE])
+#   Shields & Boyce [65]: 4 shops, alarm+siren: 25-37 s (n=71-122, [UE])
+#   Purser & Bensilum [10,26,54]: voice alarm: 90-150 s (n not stated, [UE])
+#
+#   Median 35 s reflects the retail majority (visible exits, low task
+#   commitment). The Purser & Bensilum voice rows (90-150 s) are
+#   restaurant-in-shopping-center — a hybrid assembly context with
+#   higher commitment. The commitment factor is documented as a
+#   behavioral modifier (Ch. 57, Ch. 58).
+#
+#   NOTE: Retail is the FASTEST occupancy — visible exits, low task
+#   commitment, staff presence. This makes intuitive sense and is
+#   confirmed by the data.
+
+
+# -----------------------------------------------------------------------------
+# INDUSTRIAL (Table 64.8)
+# -----------------------------------------------------------------------------
+#
+# [Source]       Table 64.8: Frantzich & Nilsson [66], Gwynne [43,44]
+# [L]            Sweden, USA
+# [N]            [UE]
+# [P]            16 (nuclear plant) / varies (distribution depots)
+# [Provenance]   P2
+# -----------------------------------------------------------------------------
+
+[[occupancy]]
+id    = "industrial"
+label = "Industrial"
+
+[[occupancy.distribution]]
+alarm_quality = "functioning"
+median_s      = 97
+sigma_ln      = 0.5
+# Synthesis basis:
+#   Frantzich & Nilsson [66]: nuclear power plant, tri-lingual alarm +
+#   voice + siren (16 s duration): 97 s [30-217] (n=16, [UE])
+#   Gwynne [43,44]: distribution depots, strobe/T3: maximum values
+#   60-107 s only, means not reported (n=16 total, [UE])
+#
+#   The nuclear plant study is the primary anchor — well-documented,
+#   tri-lingual alarm+voice+siren. The distribution-depot data provides
+#   only maximums, which are consistent with a ~97 s median.
+#
+#   n=16 is small. Flagged. The sigma_ln of 0.5 is estimated from the
+#   range [30-217] assuming lognormal shape.
+
+
+# -----------------------------------------------------------------------------
+# EDUCATIONAL — ADULT / LIBRARY (Table 64.9)
+# -----------------------------------------------------------------------------
+#
+# [Source]       Table 64.9: Galea et al. [68,70,71,72], Kholshevnikov [67,73],
+#                Capote [69], Purser [52], Gwynne [43,44,75,76],
+#                Tavares et al. [74], Olsson & Regan [77,78]
+# [L]            Poland, Turkey, Czech Republic, Russia, Spain, UK, Brazil, NZ
+# [N]            Mix of [UE] and [ET]
+# [P]            15-192 per study
+# [Provenance]   P2
+# -----------------------------------------------------------------------------
+
+[[occupancy]]
+id    = "educational_adult"
+label = "Educational — Adult / Library"
+
+[[occupancy.distribution]]
+alarm_quality = "functioning"
+median_s      = 80
+sigma_ln      = 0.6
+# Synthesis basis:
+#   Galea et al. [68]: Poland library, voice: 69.9 s [0.1-178] (n=192, [UE])
+#   Galea et al. [70,71]: Turkey, AL+PV: 56.1 s [11-181] (n=51, [UE])
+#   Galea et al. [72]: Czech, staff alerted: 43 s [20-100] (n=47, [UE])
+#   Galea et al. [72]: UK library, tone: 98 s [22-287] (n=103, [UE])
+#   Purser [52]: alarm: 41.3 s [26-74] (n=17, [ET])
+#   Purser [52]: voice long: 28.5 s [17-36] (n=15, [ET])
+#   Purser [52]: voice short: 17.1 s [5-33] (n=16, [ET])
+#   Gwynne [43,44]: tone: 102 s [5-290] (n=153, [UE])
+#   Gwynne [43,44]: PV: 52 s [20-89] (n=15, [UE])
+#   Olsson & Regan [77,78]: announced drills: 20-38 s (n=278-716, [AE])
+#   Tavares et al. [74]: Brazil: 38.7-55.8 s (n=16-18, [UE])
+#
+#   Median 80 s = libraries are information-seeking environments.
+#   The voice-vs-tone split is captured by the cue factors:
+#   voice achieves 17-56 s vs tone's 98-102 s in the same buildings.
+
+[[occupancy.distribution]]
+alarm_quality = "degraded"
+median_s      = 194
+sigma_ln      = 0.6
+# Synthesis basis:
+#   Galea et al. [72]: Czech library, alarm alone after staff-sounding
+#   issue: 193.7 s [50-390] (n=23, [UE])
+#
+#   This is what happens when the alarm works but the message is unclear
+#   — the evacuation started only after the alarm eventually sounded,
+#   and occupants had already been alerted by partial cues.
+
+
+# -----------------------------------------------------------------------------
+# EDUCATIONAL — CHILDREN (Table 64.9, continued)
+# -----------------------------------------------------------------------------
+#
+# [Source]       Kholshevnikov [67,73], Capote [69], Galea et al. [68-72]
+# [L]            Russia, Spain, Poland, Turkey, Czech Republic, UK
+# [N]            [UE] — unannounced evacuations
+# [P]            25-125 per study
+# [Provenance]   P2
+# -----------------------------------------------------------------------------
+
+[[occupancy]]
+id    = "educational_children"
+label = "Educational — Children (Phased Evacuation)"
+
+[[occupancy.distribution]]
+alarm_quality = "functioning"
+median_s      = 25
+sigma_ln      = 0.4
+# Synthesis basis:
+#   Capote [69]: children ready to leave room: 10-38 s by age group
+#   (4-10 yr, n=125, Spain, [UE], phased evacuation with 16 adults)
+#
+#   This is the TEACHER-LED case — children respond quickly to adult
+#   direction in an organized school environment. The 10-38 s range
+#   spans age groups (younger = slower to organize).
+#
+#   NOTE: Seasonal clothing adder below extends this SUBSTANTIALLY
+#   in winter conditions — see the seasonal_adder entries.
+
+# Seasonal clothing preparation adder
+# [Source]       Kholshevnikov [67] via Table 64.9: 8 kindergartens,
+#                Moscow, children aged <3-7, [UE]
+# [P]            n=52 (spring) / n=32 (winter blankets) / n=25 (autumn) /
+#                n=77 (winter coats)
+# [Provenance]   P2
+#
+# These are ADDITIONS to the base pre-movement time, reflecting the
+# time to don outdoor clothing before evacuating. The source reports
+# MAXIMUM times only (means not reported); using the maxima as the
+# adder is deliberately conservative. [flagged]
+#
+# The seasonal variation is dramatic: winter with coats takes 7.5x
+# longer than spring (450 s vs 30 s maximum). This is one of the most
+# under-appreciated parameters in the entire dataset — a kindergarten
+# evacuation in January takes ~7 minutes longer than the same evacuation
+# in April, solely due to clothing.
+
+[[occupancy.seasonal_adder]]
+season  = "spring"
+add_s   = 0
+# Source: spring maximum 30 s. The adder is 0 because the spring
+# maximum is small enough to be absorbed by the base distribution's
+# spread (sigma_ln 0.4 on a 25 s median produces a range of ~12-52 s).
+
+[[occupancy.seasonal_adder]]
+season  = "summer"
+add_s   = 30
+# Source: winter-with-blankets maximum 66 s. Summer has no separate
+# row in the source; the blanket value is the second-lowest seasonal
+# observation and is used as a conservative summer proxy. Children
+# in summer would have minimal additional clothing; 30 s accommodates
+# shoes and light jackets.
+
+[[occupancy.seasonal_adder]]
+season  = "autumn"
+add_s   = 60
+# Source: autumn maximum 300 s (n=25). Autumn is dramatically worse
+# than spring/summer — jacket donning is time-consuming for young
+# children. The adder of 60 s is the engineering-moderated value;
+# the full 300 s maximum represents a worst-case individual, not the
+# population median. Using the max as the population adder would
+# over-penalize; 60 s (20% of the max) represents a median-equivalent.
+# [P3 component within a P2 source — the moderation is ours, flagged]
+
+[[occupancy.seasonal_adder]]
+season  = "winter"
+add_s   = 100
+# Source: winter-with-coats maximum 450 s (n=77). Same moderation
+# logic as autumn: 100 s (22% of max) represents a median-equivalent
+# adder for the population. Individual children can take up to 450 s
+# (7.5 min) to don winter clothing — the distribution's right tail
+# captures this. [P3 component within a P2 source — flagged]
+
+
+# -----------------------------------------------------------------------------
+# HEALTH CARE — AMBULATORY (Table 64.10)
+# -----------------------------------------------------------------------------
+#
+# [Source]       Table 64.10: Gwynne et al. [75,76], Purser & Bensilum [10]
+# [L]            UK
+# [N]            [UE]
+# [P]            7-225 per study
+# [Provenance]   P2
+# -----------------------------------------------------------------------------
+
+[[occupancy]]
+id    = "health_care"
+label = "Health Care (Ambulatory Patients)"
+
+[[occupancy.distribution]]
+alarm_quality = "functioning"
+median_s      = 50
+sigma_ln      = 0.5
+# Synthesis basis:
+#   Gwynne et al. [75,76]: outpatients with 14 staff: patients 50.8 s
+#   [30-66], staff reaction 44.1 s [16-91] (n=19 patients/14 staff, [UE])
+#   Purser & Bensilum [10]: dual-language voice (English/Urdu):
+#   21-29 s by area (n>225, [UE])
+#
+#   Median 50 s reflects the staff-supported case.
+#
+#   NOTE: Health care is FAST BECAUSE OF STAFF PRESENCE — this is an
+#   occupancy where defend-in-place is the norm and the ambulatory
+#   population is directed. Non-ambulatory patients are a MOVEMENT
+#   issue (see profiles.toml), not a pre-movement issue. The fast
+#   pre-movement times apply only to patients who CAN respond to
+#   direction; bedridden patients are handled by the assisted-evacuation
+#   model.
+
+
+# -----------------------------------------------------------------------------
+# ASSEMBLY (Table 64.11)
+# -----------------------------------------------------------------------------
+#
+# [Source]       Table 64.11: Tancogne-Dejean et al. [79],
+#                Purser & Bensilum [10,26,54]
+# [L]            France, UK
+# [N]            [UE]
+# [P]            11-488 per study
+# [Provenance]   P2
+# -----------------------------------------------------------------------------
+
+[[occupancy]]
+id    = "assembly"
+label = "Assembly (Cinema, Theatre, Restaurant)"
+
+[[occupancy.distribution]]
+alarm_quality = "functioning"
+median_s      = 30
+sigma_ln      = 0.5
+# Synthesis basis:
+#   Tancogne-Dejean et al. [79]: cinema, AL + PV + lights on + movie
+#   stop: ~10 s to be on feet (n=488, 4 trials, [UE])
+#   Purser & Bensilum [10,26]: theatre, LV from stage + PV: 10-36 s
+#   (n=311, [UE])
+#   Purser & Bensilum [10,26,54]: restaurant, two-stage alarm then PV:
+#   48.5 s [41-60] (n=11, [UE])
+#
+#   Median 30 s spans cinema (fastest — movie stops, lights on, voice
+#   instruction: ~10 s) to restaurant (slowest — commitment to dining:
+#   48.5 s). The commitment factor (Ch. 57, Ch. 58) explains the
+#   restaurant's slower response despite an equivalent alarm.
+#
+#   NOTE: The cinema data (~10 s) represents an almost-ideal notification
+#   — the cessation of the movie IS the alarm, and the lights coming on
+#   IS the directive. This is why assembly is the fastest occupancy.
+
+
+# -----------------------------------------------------------------------------
+# TRANSPORT (Table 64.12)
+# -----------------------------------------------------------------------------
+#
+# [Source]       Table 64.12: Brown et al. [80], Proulx & Sime [17,81]
+# [L]            At sea (Scandinavia), UK
+# [N]            [UE] (drills and musters)
+# [P]            66-1228 per study
+# [Provenance]   P2
+# -----------------------------------------------------------------------------
+
+[[occupancy]]
+id    = "transport"
+label = "Transport (Underground Stations)"
+
+[[occupancy.distribution]]
+alarm_quality = "functioning"
+median_s      = 300
+sigma_ln      = 0.9
+# Synthesis basis:
+#   Proulx & Sime [17,81]: underground station series (5 configurations,
+#   1989-1990, n=13-66 each, [UE]):
+#     No staff, alarm only:                 495-540 s median (concourse/platform)
+#     2 staff + alarm:                      135-180 s
+#     No staff, alarm + non-directive PV:   75-460 s
+#     2 staff + alarm + directive PV:       75-90 s
+#     No staff, alarm + informative dir LV: 60-90 s
+#
+#   THIS ROW = the ALARM-ONLY configuration (no staff, no voice).
+#   The staff/voice configurations are captured by the cue factors below.
+#
+#   The alarm-only median of 300 s sits between the concourse (495 s)
+#   and platform (540 s) values from the Proulx & Sime series — we
+#   use 300 s as the representative alarm-only value because the study
+#   reports different medians by initial location. The sigma_ln of 0.9
+#   captures the wide range (60-540 s across all configurations).
+#
+#   NOTE: Transport is the occupancy where the staff/voice effect is
+#   most dramatic — a 5-8x difference between alarm-only and staff+voice.
+#   The Proulx & Sime study is the single most instructive dataset in
+#   the entire pre-movement corpus. The paper's title says it all:
+#   "To Prevent 'Panic' in an Underground Emergency: Why Not Tell
+#   People the Truth?" (Ch. 64 ref [81]).
+#
+#   Brown et al. [80]: cruise ship muster, lognormal: median ~53 s
+#   cabins / 88 s public areas, max 1379 s (n=1003-1228, [UE]).
+#   The cruise-ship muster is a DIFFERENT context (planned event with
+#   crew direction) and is captured by the staff_present cue factor.
+
+
+# =============================================================================
+# SECTION 2: CUE-FACTOR MULTIPLIERS
+# =============================================================================
+#
+# Applied multiplicatively to the base distribution's MEDIAN.
+# Annotated by PADM sub-phase (Ch. 58): voice signals compress
+# RECOGNITION (interpretation of the cue); task structure extends
+# RESPONSE (preparatory actions). v1.0 applies to the lumped
+# distribution (data is lumped — Ch. 64's own convention).
+#
+# Composition rules:
+#   - Multiple cue factors compose MULTIPLICATIVELY
+#   - staff_present and voice_directive do NOT stack (they measure
+#     overlapping mechanisms — live voice IS a form of staff direction;
+#     use the stronger of the two, not both)
+#   - two_stage_alarm applies ONLY to the first-stage (standby)
+#     population in a phased system
+#   - Compositions that extrapolate beyond any single source dataset
+#     trigger Stage-9 warnings ("this combination is untested")
+# =============================================================================
+
+[[cue_factor]]
+id         = "voice_directive"
+label      = "Live directive voice (five-W content)"
+multiplier = 0.3
+range      = [0.2, 0.6]
+# [Source]       Proulx & Sime [81]: no-staff alarm-only 495 s ->
+#                no-staff alarm + directive live voice 60-90 s
+#                (a 5-8x reduction); Purser [52]: voice 46 s vs tone
+#                150 s (business); Christoffersen [49]: PV 70 s vs tone
+#                150 s (business, non-directive PV).
+# [P]            n=66/45 (Proulx & Sime, concourse/platform);
+#                n=12 (Purser); n=70 (Christoffersen)
+# [N]            [UE]
+# [Provenance]   P2
+#
+# Occupancy-dependent spread: assembly (already fast) benefits less;
+# transport and business benefit most. The range [0.2, 0.6] spans
+# "Proulx & Sime maximum effect" to "Christoffersen moderate effect".
+# Default multiplier 0.3 = conservative middle.
+#
+# PADM sub-phase: voice signals compress RECOGNITION. The five-W
+# content (who/what/when/where/why) eliminates the information-
+# seeking that dominates recognition time.
+
+[[cue_factor]]
+id         = "voice_basic"
+label      = "Pre-recorded alert-only voice (no directive content)"
+multiplier = 0.5
+range      = [0.4, 0.7]
+# [Source]       Christoffersen & Söderlind [49]: PV without directive
+#                content: 70 s vs tone 150 s — approximately half the
+#                tone time. The voice itself provides some recognition
+#                advantage even without the five W's.
+# [P]            n=70
+# [N]            [UE]
+# [Provenance]   P2
+#
+# PADM sub-phase: compresses RECOGNITION partially (voice is more
+# attention-grabbing than tone) but does not eliminate information-
+# seeking (occupants still don't know WHAT to do or WHERE to go).
+
+[[cue_factor]]
+id         = "staff_present"
+label      = "Trained staff directing evacuation"
+multiplier = 0.25
+range      = [0.2, 0.35]
+# [Source]       Proulx & Sime [81]: no-staff alarm-only 495 s ->
+#                2 staff + alarm: 135-180 s (a 3-4x reduction)
+#                Galea et al. [72]: Czech library, staff-alerted vs
+#                alarm-alerted: 5.6 tasks vs 13.1 tasks (2.3x fewer tasks)
+#                WTC task analysis (Ch. 58): information tasks dominate
+#                when unstructured (54-63% of all tasks)
+# [P]            n=66/45 (Proulx & Sime); n=47/23 (Galea);
+#                n=119/121 (WTC HEED)
+# [N]            [UE] (Proulx & Sime, Galea); [I] (WTC)
+# [Provenance]   P2 — STRONGEST empirical lever in the entire parameter base
+#
+# Three convergent studies (underground stations, library drill, WTC
+# interviews) all show the same ~3-4x effect from DIFFERENT methodologies.
+# This is not a coincidence — it is the PADM's information-seeking
+# stage being eliminated by authoritative direction.
+#
+# NOTE: staff_present and voice_directive measure OVERLAPPING mechanisms.
+# Use the STRONGER of the two for a given scenario, not both.
+# In-person staff with directive content achieves ~0.2x; pre-recorded
+# directive voice achieves ~0.3x; the in-person advantage comes from
+# credibility and the ability to answer questions.
+
+[[cue_factor]]
+id         = "trained_population"
+label      = "Population trained in evacuation procedures"
+multiplier = 0.6
+range      = [0.5, 0.7]
+# [Source]       Trained-vs-untrained rows across Tables 64.5-64.9:
+#                Capote [69]: school children with regular drills:
+#                10-38 s vs general educational 80 s
+#                Gwynne [43,44]: business with fire wardens:
+#                141 s vs without: 150-348 s
+#                Olsson & Regan [77,78]: announced drills (proxy for
+#                trained behavior): 20-38 s vs unannounced: 80-102 s
+# [Provenance]   P2
+#
+# PADM sub-phase: training compresses BOTH recognition (knowing the
+# alarm means evacuation) and response (knowing the route and procedure).
+# The 0.6 default is conservative — announced-drill data suggests 0.25-0.4,
+# but announced drills overstate training effects (occupants expect
+# the drill).
+
+[[cue_factor]]
+id         = "two_stage_alarm"
+label      = "First-stage (standby) alert in a two-stage system"
+multiplier = 3.5
+range      = [3.0, 4.0]
+# [Source]       Proulx [60,61] residential series:
+#                Two-stage alarm (alert until 300 s then continuous):
+#                150 s first-stage response
+#                One-stage alarm (continuous from start):
+#                502-582 s response
+#                Ratio: one-stage is 3.3-3.9x the two-stage time
+#                (n=42 [AE] two-stage; n=77-80 [UE] one-stage)
+# [P]            n=42 (two-stage) / n=77-80 (one-stage)
+# [N]            [AE] two-stage / [UE] one-stage
+# [Provenance]   P2
+#
+# THIS IS THE PHASED-EVACUATION COST PARAMETER.
+#
+# In a phased system, the first-stage population receives an ALERT
+# (bell/siren) followed later by a VOICE message with instructions.
+# The alert-only population takes 3-4x longer to begin moving than
+# in a single-stage system where the voice message comes immediately.
+#
+# This is the trade-off: phased evacuation optimizes stair usage (fewer
+# people on the stairs simultaneously) but delays the first-stage
+# notification. Both sides are priced:
+#   - Benefit: reduced stair congestion (Hydraulic Mode can quantify)
+#   - Cost: this 3-4x multiplier on first-stage pre-movement
+#
+# The managed_venue preset (presets.toml) exercises this trade-off
+# explicitly.
+
+[[cue_factor]]
+id         = "false_alarm_history"
+label      = "History of false alarms in the building"
+multiplier = 1.5
+range      = [1.0, 3.0]
+# [Source]       Ch. 64 factor prose (qualitative only): "If the number
+#                of false alarms is high, the pre-evacuation time will
+#                likely be extended since occupants are unlikely to look
+#                for information and will be less receptive to other
+#                cues."
+# [Provenance]   P3 — unquantified in any dataset; range is engineering
+#                judgment based on the qualitative description.
+#                FLAGGED: barred from compliance-labeled output.
+#
+# The multiplier of 1.5 is the moderate default; the range [1.0, 3.0]
+# spans "no effect" (never had a false alarm) to "severe" (weekly false
+# alarms have trained occupants to ignore the system entirely).
+# The upper end of 3.0 approaches the "alarm absent" condition —
+# which is the logical extreme of a completely discredited alarm.
+
+
+# =============================================================================
+# SECTION 3: PURSER METHOD CROSS-REFERENCE
+# =============================================================================
+#
+# The Purser two-scenario method parameters (tp_e1, tp_e99 fallbacks)
+# are stored in sfpe.toml §PURSER METHOD because they are part of the
+# hydraulic calculation. Cross-referenced here for completeness:
+#
+#   tp_e99 fallback: 4-5x mean [P1, Ch. 59 p. 2141, Purser PC 2007]
+#   tp_e1 fallback:  mean [P1, Ch. 59 p. 2141 — conservative for S1 only]
+#   Distribution:   lognormal [P1, Ch. 59 p. 2141]
+#   S2 speed basis: unimpeded [P1, Ch. 59 p. 2140]
+#   S2 distance basis: maximum [P1, Ch. 59 p. 2140 — "for a more
+#                      conservative approach"]
+# =============================================================================
+
+
+# =============================================================================
+# SECTION 4: DISTRIBUTION VERIFICATION VALUES
+# =============================================================================
+#
+# For CI testing: the lognormal (median, sigma_ln) produces these
+# percentiles, which are asserted in the analytic test suite.
+#
+# Business, functioning (median=90, sigma_ln=0.5):
+#   1st percentile:  90 * exp(-2.326 * 0.5) = 90 * 0.313 = 28.2 s
+#   50th percentile: 90 s (by definition)
+#   99th percentile: 90 * exp(2.326 * 0.5) = 90 * 3.19 = 287 s
+#
+# Residential, absent (median=3000, sigma_ln=1.2):
+#   1st percentile:  3000 * exp(-2.326 * 1.2) = 3000 * 0.0617 = 185 s
+#   50th percentile: 3000 s (50 min)
+#   99th percentile: 3000 * exp(2.326 * 1.2) = 3000 * 16.2 = 48600 s (13.5 h)
+#
+#   The 99th percentile of 13.5 hours for absent-alarm residential
+#   may seem extreme, but the Forest Laneway data includes a maximum
+#   of 12 hours. This IS the honest distribution.
+# =============================================================================
+
+
+# =============================================================================
+# END OF premovement.toml
+# =============================================================================
