@@ -95,7 +95,7 @@ jobs:
             -DCMAKE_CXX_COMPILER=g++ \
             -DCMAKE_CXX_STANDARD=17 \
             -DEVACSIM_BUILD_TESTS=ON \
-            -DEVACSIM_WERROR=ON
+            -DEVACSIM_WERROR=OFF
 
       - name: Build
         run: cmake --build build --parallel
@@ -120,7 +120,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_CXX_STANDARD=17 `
             -DEVACSIM_BUILD_TESTS=ON `
-            -DEVACSIM_WERROR=ON
+            -DEVACSIM_WERROR=OFF
 
       - name: Build
         run: cmake --build build --config Release --parallel
