@@ -15,7 +15,7 @@ jobs:
   # ==========================================================================
   params:
     name: Parameter Validation
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, evac-linux]
     steps:
       - uses: actions/checkout@v4
 
@@ -73,7 +73,7 @@ jobs:
   # ==========================================================================
   build-linux:
     name: Build (Linux, GCC, ${{ matrix.build_type }})
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, evac-linux]
     needs: params
     strategy:
       fail-fast: false
@@ -109,7 +109,7 @@ jobs:
 
   build-windows:
     name: Build (Windows, MSVC, Release)
-    runs-on: windows-latest
+    runs-on: [self-hosted, evac-win]
     needs: params
     steps:
       - uses: actions/checkout@v4
@@ -137,7 +137,7 @@ jobs:
   # ==========================================================================
   test:
     name: Tests (${{ matrix.suite }})
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, evac-linux]
     needs: build-linux
     strategy:
       fail-fast: false
@@ -170,7 +170,7 @@ jobs:
   # ==========================================================================
   determinism:
     name: Determinism Replay Test
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, evac-linux]
     needs: build-linux
     steps:
       - uses: actions/checkout@v4
@@ -232,7 +232,7 @@ jobs:
   # ==========================================================================
   sanitizers:
     name: Sanitizers (ASan + UBSan)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, evac-linux]
     needs: params
     steps:
       - uses: actions/checkout@v4
@@ -265,7 +265,7 @@ jobs:
   # ==========================================================================
   param-regression:
     name: Parameter Regression Guard
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, evac-linux]
     needs: params
     steps:
       - uses: actions/checkout@v4
@@ -321,7 +321,7 @@ jobs:
   # ==========================================================================
   performance:
     name: Performance Budgets
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, evac-linux]
     needs: build-linux
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:
