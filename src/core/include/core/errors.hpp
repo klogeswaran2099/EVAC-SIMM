@@ -9,6 +9,7 @@
 
 #include <stdexcept>
 #include <string>
+#include <cstdint>  // toolchain drift fix: gcc>=15 / VS 18 no longer provide uint32_t transitively
 
 namespace evacsim {
 
